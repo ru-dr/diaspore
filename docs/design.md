@@ -232,6 +232,7 @@ diaspore/
 ├── internal/
 │   ├── sim/
 │   │   ├── clock.go                 CP1
+│   │   ├── event.go                 CP2, kinds added after CP7
 │   │   ├── queue.go                 CP2
 │   │   └── loop.go                  CP4
 │   ├── seed/seed.go                 CP3

@@ -29,18 +29,18 @@ func TestQueueTimeOrder(t *testing.T) {
 
 func TestQueueSameTimeKeepsPushOrder(t *testing.T) {
 	q := newQueue()
-	q.push(Event{Time: 100, Type: "a"})
-	q.push(Event{Time: 50, Type: "x"})
-	q.push(Event{Time: 100, Type: "b"})
-	q.push(Event{Time: 100, Type: "c"})
+	q.push(Event{Time: 100, Node: "a"})
+	q.push(Event{Time: 50, Node: "x"})
+	q.push(Event{Time: 100, Node: "b"})
+	q.push(Event{Time: 100, Node: "c"})
 
 	for _, want := range []string{"x", "a", "b", "c"} {
 		got, ok := q.pop()
 		if !ok {
 			t.Fatalf("pop(): ok = false, want %q", want)
 		}
-		if got.Type != want {
-			t.Errorf("pop().Type = %q, want %q", got.Type, want)
+		if got.Node != want {
+			t.Errorf("pop().Node = %q, want %q", got.Node, want)
 		}
 	}
 }
@@ -101,7 +101,7 @@ func TestQueueMixedPushAndPop(t *testing.T) {
 	q := newQueue()
 	for i, s := range steps {
 		if s.op == "push" {
-			q.push(Event{Time: s.time, Type: s.label})
+			q.push(Event{Time: s.time, Node: s.label})
 			continue
 		}
 
@@ -112,7 +112,7 @@ func TestQueueMixedPushAndPop(t *testing.T) {
 			}
 			continue
 		}
-		if !ok || got.Type != s.label {
+		if !ok || got.Node != s.label {
 			t.Errorf("step %d: pop() = %+v, %v; want %q", i, got, ok, s.label)
 		}
 	}
