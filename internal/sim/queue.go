@@ -2,14 +2,6 @@ package sim
 
 import "container/heap"
 
-// TODO(CP7): Event is a placeholder. Once PROTOCOL.md defines the real event,
-// move it out of this file and have the queue use it, keeping the Time field
-// (or its new name) as the ordering key.
-type Event struct {
-	Time Time // virtual time the event happens
-	Type string
-}
-
 // item wraps an event and the order it was pushed in.
 type item struct {
 	event     Event
