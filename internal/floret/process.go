@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ru-dr/diaspore/internal/protocol"
@@ -26,12 +27,16 @@ const closeGrace = 2 * time.Second
 // tailLines is how many stderr lines are kept for error messages.
 const tailLines = 20
 
+// DefaultTimeout is how long the watchdog waits for a reply, in real time (ADR 0010).
+const DefaultTimeout = 10 * time.Second
+
 // Config says how to start one floret.
 type Config struct {
-	Name    string    // node name, used in error messages
-	Command []string  // program and its arguments
-	Dir     string    // working directory; empty means the current one
-	Stderr  io.Writer // where the floret's stderr is copied; nil keeps only the tail
+	Name    string        // node name, used in error messages
+	Command []string      // program and its arguments
+	Dir     string        // working directory; empty means the current one
+	Stderr  io.Writer     // where the floret's stderr is copied; nil keeps only the tail
+	Timeout time.Duration // watchdog limit per reply; zero means DefaultTimeout
 }
 
 // Process is one running floret. It owns the OS process and all three pipes.
@@ -44,6 +49,7 @@ type Process struct {
 	in        *bufio.Writer
 	out       *bufio.Reader
 	tail      *tail
+	timeout   time.Duration // watchdog limit per reply
 	exited    chan struct{} // closed once the process has exited and been reaped
 	waitErr   error         // result of cmd.Wait, valid after exited is closed
 	closeOnce sync.Once
@@ -56,6 +62,7 @@ type Error struct {
 	Reason   string
 	ExitCode int    // -1 when the floret is still running or the code is unknown
 	Stderr   string // last lines the floret wrote to stderr
+	Hang     bool   // true when the watchdog gave up; machine speed can change whether this happens
 }
 
 // Error formats the failure as PROTOCOL.md section 8 describes.
@@ -106,6 +113,10 @@ func Start(cfg Config) (*Process, error) {
 	// The child holds its own copy of the write end; closing ours lets us see EOF when it exits.
 	stdoutW.Close()
 
+	timeout := cfg.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
 	p := &Process{
 		name:    cfg.Name,
 		command: command,
@@ -115,6 +126,7 @@ func Start(cfg Config) (*Process, error) {
 		in:      bufio.NewWriter(stdin),
 		out:     bufio.NewReader(stdoutR),
 		tail:    t,
+		timeout: timeout,
 		exited:  make(chan struct{}),
 	}
 	// Reap the process in the background so an exit is noticed without blocking a read.
@@ -140,19 +152,24 @@ func (p *Process) SendInit(init protocol.Init) (*protocol.Done, error) {
 	return done, nil
 }
 
-// Send writes one event line and returns the floret's one reply.
+// Send writes one event line and returns the floret's one reply, or gives up after the watchdog limit.
 func (p *Process) Send(event any) (*protocol.Done, error) {
 	line, err := json.Marshal(event)
 	if err != nil {
 		return nil, fmt.Errorf("floret %s: encode event: %w", p.name, err)
 	}
-	if _, err := p.in.Write(append(line, '\n')); err != nil {
-		return nil, p.exitError("receiving an event")
+
+	// The watchdog only decides when to give up: it kills a silent floret and never touches virtual time.
+	var timedOut atomic.Bool
+	watchdog := time.AfterFunc(p.timeout, func() {
+		timedOut.Store(true)
+		p.cmd.Process.Kill()
+	})
+	reply, err := p.exchange(line)
+	watchdog.Stop()
+	if timedOut.Load() {
+		return nil, p.hangError()
 	}
-	if err := p.in.Flush(); err != nil {
-		return nil, p.exitError("receiving an event")
-	}
-	reply, err := p.readLine()
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +178,30 @@ func (p *Process) Send(event any) (*protocol.Done, error) {
 		return nil, p.fail(err.Error())
 	}
 	return done, nil
+}
+
+// exchange writes one event line and reads one reply line.
+func (p *Process) exchange(line []byte) ([]byte, error) {
+	if _, err := p.in.Write(append(line, '\n')); err != nil {
+		return nil, p.exitError("receiving an event")
+	}
+	if err := p.in.Flush(); err != nil {
+		return nil, p.exitError("receiving an event")
+	}
+	return p.readLine()
+}
+
+// hangError reports a floret the watchdog killed for not replying in time.
+func (p *Process) hangError() error {
+	<-p.exited
+	return &Error{
+		Node:     p.name,
+		Command:  p.command,
+		Reason:   fmt.Sprintf("no reply within %v of real time", p.timeout),
+		ExitCode: -1,
+		Stderr:   p.tail.String(),
+		Hang:     true,
+	}
 }
 
 // readLine reads exactly one reply line, refusing anything longer than MaxLine.
