@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ru-dr/diaspore/internal/protocol"
 )
@@ -180,6 +181,31 @@ func TestKillStopsFloret(t *testing.T) {
 	}
 	if _, err := p.Send(protocol.NewTimer(10, "election")); err == nil {
 		t.Fatal("Send after Kill should fail")
+	}
+}
+
+// TestWatchdogStopsSilentFloret is CP9's third test: a floret that never replies trips the watchdog.
+func TestWatchdogStopsSilentFloret(t *testing.T) {
+	p, err := Start(Config{Name: "n1", Command: []string{bin["garbage"], "-mode", "silent"}, Timeout: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { p.Kill() })
+	_, err = p.SendInit(sampleInit())
+	fe := floretError(t, err)
+	if !fe.Hang || !strings.Contains(fe.Reason, "no reply within 200ms") {
+		t.Fatalf("want a hang error naming the limit, got: %v", err)
+	}
+	if !p.Exited() {
+		t.Fatal("the watchdog should have stopped the floret")
+	}
+}
+
+// TestDefaultTimeout: a zero Timeout means the 10 second default.
+func TestDefaultTimeout(t *testing.T) {
+	p := start(t, "echo")
+	if p.timeout != DefaultTimeout {
+		t.Fatalf("timeout = %v, want %v", p.timeout, DefaultTimeout)
 	}
 }
 

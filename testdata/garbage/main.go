@@ -10,8 +10,8 @@ import (
 )
 
 func main() {
-	// junk: reply with text that is not JSON. exit: quit before replying. long: reply with a line over 1 MiB.
-	mode := flag.String("mode", "junk", "junk, exit, or long")
+	// junk: reply with text that is not JSON. exit: quit before replying. long: reply with a line over 1 MiB. silent: never reply.
+	mode := flag.String("mode", "junk", "junk, exit, long, or silent")
 	flag.Parse()
 
 	in := bufio.NewScanner(os.Stdin)
@@ -25,6 +25,9 @@ func main() {
 			os.Exit(3)
 		case "long":
 			out.WriteString(`{"type":"done","log":["` + strings.Repeat("x", 1<<20+100) + `"]}` + "\n")
+		case "silent":
+			// Read the event and never answer, so the watchdog has to step in.
+			continue
 		default:
 			fmt.Fprintln(os.Stderr, "garbage: unknown mode", *mode)
 			os.Exit(1)
