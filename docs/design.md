@@ -235,6 +235,7 @@ diaspore/
 │   │   ├── event.go                 CP2, kinds added after CP7
 │   │   ├── queue.go                 CP2
 │   │   └── loop.go                  CP4
+│   ├── vtime/vtime.go               CP1
 │   ├── seed/seed.go                 CP3
 │   ├── trace/trace.go               CP5
 │   ├── network/network.go           CP6

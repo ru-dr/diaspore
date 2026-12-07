@@ -26,6 +26,7 @@ Version: 1
 - **Framing:** every message is one JSON object on one line (JSON Lines), ending in `\n`.
   - Diaspore accepts `\n` or `\r\n` when reading, and always writes `\n`.
   - Never pretty-print. A reply spread over several lines is a protocol error. Newlines inside strings are fine, because JSON encoders escape them.
+- **Size:** a reply line may be at most 1 MiB (1,048,576 bytes, not counting the line ending). A longer reply stops the run. See ADR 0011.
 - **Encoding:** all text is UTF-8.
 - **Flush stdout after every reply.** Most runtimes buffer stdout when it is a pipe, and an unflushed reply looks exactly like a hang.
 - A floret writes nothing to stdout before its first event.
@@ -184,6 +185,7 @@ Every problem below stops the run. Unless noted, the run is recorded as a failur
 | Reply is not valid JSON | `floret n2: reply is not valid JSON: ...` |
 | Reply fails `reply.schema.json` (not `done`, wrong types, `after` below 1, and so on) | `floret n2: invalid reply: ...` |
 | Unknown field in a reply | `floret n2: unknown reply field "set_timer"` |
+| Reply line longer than 1 MiB | `floret n2: reply is longer than 1048576 bytes` |
 | `send` to a name that is not a peer or client | `floret n2: send to unknown name "n4"` |
 | `send` to itself | `floret n2: send to itself, use a timer instead` |
 | Output before the first event, or more than one line per event | `floret n2: unexpected output on stdout` |
@@ -294,3 +296,4 @@ A fault rule crashes n1 at 400000. The process is killed and its election timer 
 | Version | Date | Change |
 |---|---|---|
 | 1 | 2026-11-19 | First version |
+| 1 | 2026-12-02 | Clarified: a reply line may be at most 1 MiB. No existing floret is affected, so the version stays 1. |
