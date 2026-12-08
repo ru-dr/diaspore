@@ -60,7 +60,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP1** Virtual clock: a clock that moves only when the simulator moves it
 - [x] **CP2** Event queue: always hands back the earliest event
 - [x] **CP3** One seed, many streams: every random choice comes from one seed
-- [ ] **CP4** The loop: take the next event, run its handler, repeat
+- [x] **CP4** The loop: take the next event, run its handler, repeat
 - [ ] **CP5** Trace and hash: every run gets a fingerprint
 - [ ] **CP6** Simulated network: messages travel through Diaspore with seeded delay
 
