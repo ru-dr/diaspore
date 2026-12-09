@@ -241,6 +241,7 @@ diaspore/
 │   ├── network/network.go           CP6
 │   ├── protocol/protocol.go         CP7
 │   ├── floret/process.go            CP8
+│   ├── lockstep/lockstep.go         CP9, the handler the loop calls
 │   ├── capitulum/
 │   │   ├── capitulum.go             CP9
 │   │   ├── timers.go                CP10

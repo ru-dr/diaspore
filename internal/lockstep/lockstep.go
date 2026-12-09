@@ -1,0 +1,143 @@
+// Package lockstep connects the CP4 loop to the capitulum: one event, one reply, apply it, repeat (CP9).
+package lockstep
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/ru-dr/diaspore/internal/capitulum"
+	"github.com/ru-dr/diaspore/internal/protocol"
+	"github.com/ru-dr/diaspore/internal/sim"
+)
+
+// Router decides when, and whether, one send arrives. The CP6 network will be a Router.
+type Router func(now sim.Time, from string, s protocol.Send) []sim.Event
+
+// Fixed delivers every send exactly delay microseconds later. It stands in until the CP6 network exists.
+func Fixed(delay sim.Time) Router {
+	return func(now sim.Time, from string, s protocol.Send) []sim.Event {
+		return []sim.Event{sim.NewMessage(now+delay, s.To, from, string(s.Body))}
+	}
+}
+
+// Config wires a driver to one run.
+type Config struct {
+	Capitulum *capitulum.Capitulum
+	Route     Router                                       // nil means Fixed(0)
+	OnClient  func(s *sim.Sim, ev sim.Event) error         // messages addressed to clients; nil drops them
+	OnLog     func(now sim.Time, node string, line string) // log lines from replies, for the trace
+}
+
+// Stats counts what the driver did, for tests and the CP25 metrics.
+type Stats struct {
+	Events        int // every event handled
+	Starts        int // starts and restarts
+	Crashes       int // crashes applied
+	Messages      int // messages delivered to a floret
+	Dropped       int // messages to a node that was down (ADR 0010)
+	Timers        int // timers that fired
+	TimersSkipped int // timer events for a timer that was cancelled, replaced, or wiped
+	ClientEvents  int // messages handed to OnClient
+}
+
+// Driver is the CP9 handler. Pass its Handle method to sim.Run.
+type Driver struct {
+	cfg   Config
+	nodes map[string]bool
+	Stats Stats
+}
+
+// New makes a driver for one run.
+func New(cfg Config) (*Driver, error) {
+	if cfg.Capitulum == nil {
+		return nil, errors.New("lockstep: a capitulum is required")
+	}
+	if cfg.Route == nil {
+		cfg.Route = Fixed(0)
+	}
+	d := &Driver{cfg: cfg, nodes: map[string]bool{}}
+	for _, n := range cfg.Capitulum.Names() {
+		d.nodes[n] = true
+	}
+	return d, nil
+}
+
+// Handle does one event and schedules everything its reply causes. It satisfies sim.Handler.
+func (d *Driver) Handle(s *sim.Sim, ev sim.Event) error {
+	d.Stats.Events++
+	now := s.Now()
+	c := d.cfg.Capitulum
+
+	var eff capitulum.Effects
+	var err error
+	switch ev.Kind {
+	case sim.EventStart:
+		d.Stats.Starts++
+		eff, err = c.Start(ev.Node, now)
+	case sim.EventMessage:
+		if !d.nodes[ev.Node] {
+			return d.client(s, ev)
+		}
+		msg := protocol.NewMessage(now, ev.Message.From, json.RawMessage(ev.Message.Body))
+		eff, err = c.Send(ev.Node, now, msg)
+		if errors.Is(err, capitulum.ErrDown) {
+			// A message to a crashed node is lost, like one sent to a dead machine.
+			d.Stats.Dropped++
+			return nil
+		}
+		d.Stats.Messages++
+	case sim.EventTimer:
+		var fired bool
+		eff, fired, err = c.FireTimer(ev.Node, ev.Timer.ID, ev.Timer.Gen, now)
+		if fired {
+			d.Stats.Timers++
+		} else if err == nil {
+			d.Stats.TimersSkipped++
+		}
+	case sim.EventCrash:
+		err = c.Crash(ev.Node)
+		if errors.Is(err, capitulum.ErrDown) {
+			// Crashing a node that is already down changes nothing.
+			return nil
+		}
+		d.Stats.Crashes++
+	default:
+		return fmt.Errorf("lockstep: event at %d for %q has unknown kind %v", ev.Time, ev.Node, ev.Kind)
+	}
+	if err != nil {
+		return err
+	}
+	return d.schedule(s, ev.Node, eff)
+}
+
+// schedule turns a reply's Effects into events, in the order ADR 0013 gives: timers, then sends, then logs.
+func (d *Driver) schedule(s *sim.Sim, node string, eff capitulum.Effects) error {
+	for _, t := range eff.Timers {
+		if err := s.Schedule(sim.NewTimer(t.At, t.Node, t.ID, t.Gen)); err != nil {
+			return err
+		}
+	}
+	for _, send := range eff.Sends {
+		for _, e := range d.cfg.Route(s.Now(), node, send) {
+			if err := s.Schedule(e); err != nil {
+				return err
+			}
+		}
+	}
+	if d.cfg.OnLog != nil {
+		for _, line := range eff.Logs {
+			d.cfg.OnLog(s.Now(), node, line)
+		}
+	}
+	return nil
+}
+
+// client hands a message addressed to a client to the workload, or drops it when there is none yet.
+func (d *Driver) client(s *sim.Sim, ev sim.Event) error {
+	d.Stats.ClientEvents++
+	if d.cfg.OnClient == nil {
+		return nil
+	}
+	return d.cfg.OnClient(s, ev)
+}

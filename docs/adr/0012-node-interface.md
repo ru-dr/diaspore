@@ -10,7 +10,7 @@ The loop (CP4) has to start florets, hand them events, crash them and stop them.
 
 ## Decision
 
-The loop talks to florets only through a small interface in `internal/capitulum`:
+Florets are reached only through a small interface in `internal/capitulum`. The loop never calls it directly: it calls the CP9 handler in `internal/lockstep`, which calls the capitulum, which calls a `Node`:
 
 - `SendInit` starts or restarts a floret with an `init` event and returns its reply.
 - `Send` hands it one `message` or `timer` event and returns its reply.
