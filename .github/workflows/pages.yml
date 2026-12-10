@@ -22,21 +22,33 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v7
 
-      # The logo files live once, in docs/assets. Copy them in at build time.
-      - name: Assemble site
-        run: |
-          mkdir -p _site
-          cp -r site/. _site/
-          mkdir -p _site/atlas/assets
-          cp docs/assets/favicon.svg docs/assets/logo-lockup-color.svg docs/assets/logo-lockup-color-dark.svg _site/atlas/assets/
+      - id: pages
+        uses: actions/configure-pages@v6
 
-      - uses: actions/configure-pages@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      # prebuild copies the logo files in from docs/assets (scripts/copy-brand.mjs).
+      # base_path is /diaspore on a project site, so every link and asset gets that prefix.
+      - name: Build site
+        run: |
+          npm ci
+          npm run build
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: site/out
 
   # Deploy in its own job: the artifact is only listed for the run once the
   # build job has finished. Deploying in the same job found 0 artifacts.
@@ -45,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}atlas/
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
