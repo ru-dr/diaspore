@@ -1,0 +1,239 @@
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func f64(v float64) *float64 { return &v }
+
+// TestAppendixExampleLoads is the build guide's first CP13 check: the diaspore.yaml in Appendix B loads.
+func TestAppendixExampleLoads(t *testing.T) {
+	c, err := Load(filepath.Join("testdata", "appendix.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Config{
+		Version:  1,
+		Nodes:    Nodes{Count: 3, Command: []string{"./kvnode"}},
+		Workload: &Workload{Type: WorkloadKV, Clients: 3, Ops: 200},
+		Faults: []Fault{
+			{Fault: FaultDelay, Amount: &Range{1_000, 50_000}},
+			{Fault: FaultDrop, Chance: f64(0.02)},
+			{Fault: FaultCrash, Every: &Range{5_000_000, 20_000_000}, RestartAfter: &Range{1_000_000, 3_000_000}},
+		},
+		Checkers: []string{CheckAckedWrites},
+		Run:      Run{Duration: 120_000_000},
+	}
+	dir := c.Dir
+	c.Dir = ""
+	if !reflect.DeepEqual(*c, want) {
+		t.Fatalf("got  %+v\nwant %+v", *c, want)
+	}
+	if got := c.NodeNames(); !reflect.DeepEqual(got, []string{"n1", "n2", "n3"}) {
+		t.Fatalf("NodeNames() = %v", got)
+	}
+	c.Dir = dir
+	abs, _ := filepath.Abs("testdata")
+	if got := c.Argv(); !reflect.DeepEqual(got, []string{filepath.Join(abs, "kvnode")}) {
+		t.Fatalf("Argv() = %v, want ./kvnode next to the file", got)
+	}
+}
+
+// minimal is the smallest valid config. Tests change one line of it.
+const minimal = `version: 1
+nodes:
+  count: 3
+  command: ./kvnode
+run:
+  duration: 120s
+`
+
+func parseErr(t *testing.T, src string) string {
+	t.Helper()
+	_, err := Parse([]byte(src), "diaspore.yaml")
+	if err == nil {
+		t.Fatalf("want an error for:\n%s", src)
+	}
+	return err.Error()
+}
+
+func wantErr(t *testing.T, src string, pieces ...string) {
+	t.Helper()
+	msg := parseErr(t, src)
+	for _, p := range pieces {
+		if !strings.Contains(msg, p) {
+			t.Errorf("error does not contain %q:\n%s", p, msg)
+		}
+	}
+}
+
+func TestMinimalLoadsWithDefaults(t *testing.T) {
+	c, err := Parse([]byte(minimal), "diaspore.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Workload != nil || c.Faults != nil || c.Checkers != nil {
+		t.Fatalf("optional sections should default to empty: %+v", c)
+	}
+}
+
+// TestUnknownFieldsRejected is the build guide's second CP13 check, at every level of the file.
+func TestUnknownFieldsRejected(t *testing.T) {
+	wantErr(t, minimal+"seed: 4\n", "diaspore.yaml:7:1: seed: unknown field; the file takes version, nodes, workload, faults, checkers, or run")
+	wantErr(t, strings.Replace(minimal, "count: 3", "cuont: 3", 1), "diaspore.yaml:3:3: nodes.cuont: unknown field; nodes takes count or command")
+	wantErr(t, minimal+"faults:\n  - fault: drop\n    amount: 5ms\n", "faults[0].amount: unknown field; faults[0] takes fault or chance")
+	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    chance: 0.5\n", "faults[0].chance: unknown field; faults[0] takes fault, every, or restart_after")
+}
+
+// TestBadDurationRejected is the build guide's third CP13 check.
+func TestBadDurationRejected(t *testing.T) {
+	wantErr(t, strings.Replace(minimal, "120s", "5 seconds", 1),
+		`diaspore.yaml:6:13: run.duration: "5 seconds" is not a duration; write a number and a unit with no space, like 120s, 50ms, or 1m30s`)
+	wantErr(t, strings.Replace(minimal, "120s", "120", 1), `run.duration: "120" is not a duration`)
+	wantErr(t, strings.Replace(minimal, "120s", "-5s", 1), `run.duration: "-5s" is negative`)
+	wantErr(t, strings.Replace(minimal, "120s", "1500ns", 1), "finer than a microsecond")
+	wantErr(t, strings.Replace(minimal, "120s", "0s", 1), "run.duration: must be more than 0")
+}
+
+func TestRequiredFields(t *testing.T) {
+	wantErr(t, "nodes:\n  count: 1\n  command: x\n", "diaspore.yaml:1:1: version: is required", "run: is required")
+	wantErr(t, strings.Replace(minimal, "  command: ./kvnode\n", "", 1), "nodes.command: is required")
+	wantErr(t, strings.Replace(minimal, "version: 1", "version: 2", 1), "version: is 2; this Diaspore reads version 1")
+	wantErr(t, strings.Replace(minimal, "count: 3", "count: 0", 1), "nodes.count: must be at least 1")
+	wantErr(t, strings.Replace(minimal, "count: 3", "count: three", 1), `nodes.count: must be a whole number, got "three"`)
+}
+
+// TestAllErrorsAtOnce: a file with several mistakes reports all of them, so one edit fixes them all.
+func TestAllErrorsAtOnce(t *testing.T) {
+	src := `version: 1
+nodes:
+  count: -1
+  command: ./kvnode
+faults:
+  - fault: dorp
+    chance: 2
+checkers: [acked-writes, acked-writes]
+workload: {type: kv, clients: 1, ops: 1}
+run:
+  duration: 5 seconds
+`
+	wantErr(t, src,
+		"3:10: nodes.count: must be at least 1",
+		`6:12: faults[0].fault: "dorp" is not a fault; use delay, drop, duplicate, or crash`,
+		"8:26: checkers[1]: acked-writes is listed twice",
+		`11:13: run.duration: "5 seconds" is not a duration`,
+	)
+}
+
+func TestFaults(t *testing.T) {
+	wantErr(t, minimal+"faults:\n  - fault: drop\n    chance: 1.5\n", `faults[0].chance: must be a number from 0 to 1, like 0.02 for 2%, got "1.5"`)
+	wantErr(t, minimal+"faults:\n  - fault: drop\n", "faults[0].chance: is required")
+	wantErr(t, minimal+"faults:\n  - chance: 0.1\n", "faults[0].fault: is required")
+	wantErr(t, minimal+"faults:\n  - fault: delay\n    amount: 50ms-1ms\n", `"50ms-1ms" runs backwards`)
+	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 0s-5s\n    restart_after: 1s\n", "faults[0].every: must start above 0")
+	wantErr(t, minimal+"faults:\n  fault: drop\n", "faults: must be a list of rules")
+
+	c, err := Parse([]byte(minimal+"faults:\n  - fault: delay\n    amount: 5ms\n  - fault: duplicate\n    chance: 0\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Fault{{Fault: FaultDelay, Amount: &Range{5_000, 5_000}}, {Fault: FaultDuplicate, Chance: f64(0)}}
+	if !reflect.DeepEqual(c.Faults, want) {
+		t.Fatalf("faults = %+v, want %+v", c.Faults, want)
+	}
+}
+
+func TestCheckersAndWorkload(t *testing.T) {
+	wantErr(t, minimal+"checkers: [acked-writes]\n", "checkers: need a workload")
+	wantErr(t, minimal+"checkers: [linearizable]\n", `"linearizable" is not a checker; use acked-writes or linearizability`)
+	wantErr(t, minimal+"workload: {type: kv, clients: 0, ops: 5}\n", "workload.clients: must be at least 1")
+	wantErr(t, minimal+"workload: {type: bank, clients: 1, ops: 5}\n", `"bank" is not a workload; the only type is kv`)
+}
+
+func TestCommand(t *testing.T) {
+	c, err := Parse([]byte(strings.Replace(minimal, "command: ./kvnode", "command: [node, ring.js, --fast]", 1)), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Dir = "/runs"
+	if got := c.Argv(); !reflect.DeepEqual(got, []string{"node", "ring.js", "--fast"}) {
+		t.Fatalf("a bare program name stays for PATH: %v", got)
+	}
+	wantErr(t, strings.Replace(minimal, "command: ./kvnode", "command: []", 1), "nodes.command: names no program")
+	wantErr(t, strings.Replace(minimal, "command: ./kvnode", "command: 5", 1), "nodes.command: must be text")
+	wantErr(t, strings.Replace(minimal, "command: ./kvnode", "command: {a: b}", 1), "nodes.command: must be a program")
+}
+
+func TestFileShape(t *testing.T) {
+	wantErr(t, "", "diaspore.yaml: the file is empty")
+	wantErr(t, minimal+"---\n"+minimal, "only one YAML document is allowed")
+	wantErr(t, "- 1\n- 2\n", "must be a mapping")
+	wantErr(t, minimal+"run:\n  duration: 5s\n", "run: listed twice")
+	wantErr(t, "version: [1\n", "diaspore.yaml: yaml:")
+}
+
+func TestLoadMissingFile(t *testing.T) {
+	if _, err := Load(filepath.Join(t.TempDir(), "nope.yaml")); err == nil || !os.IsNotExist(unwrapAll(err)) {
+		t.Fatalf("want a not-exist error, got %v", err)
+	}
+}
+
+func unwrapAll(err error) error {
+	for {
+		u, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return err
+		}
+		err = u.Unwrap()
+	}
+}
+
+func TestParseRange(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want Range
+	}{
+		{"5s", Range{5_000_000, 5_000_000}},
+		{"0s-5ms", Range{0, 5_000}},
+		{"1us-1µs", Range{1, 1}},
+		{"1m30s-2h", Range{90_000_000, 7_200_000_000}},
+	} {
+		got, err := ParseRange(c.in)
+		if err != nil || got != c.want {
+			t.Errorf("ParseRange(%q) = %v, %v; want %v", c.in, got, err, c.want)
+		}
+	}
+	for _, in := range []string{"", "-", "5s-", "1ms - 5ms", "5s-1s-2s", " 5s"} {
+		if _, err := ParseRange(in); err == nil {
+			t.Errorf("ParseRange(%q) should fail", in)
+		}
+	}
+}
+
+// TestJSONRoundTrip: the resolved config a .pappus holds reads back to the same Config.
+func TestJSONRoundTrip(t *testing.T) {
+	c, err := Load(filepath.Join("testdata", "appendix.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"amount":"1ms-50ms"`) || !strings.Contains(string(data), `"duration":"2m0s"`) {
+		t.Fatalf("durations should be written with units: %s", data)
+	}
+	var back Config
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	back.Dir = c.Dir
+	if !reflect.DeepEqual(&back, c) {
+		t.Fatalf("round trip changed the config:\n%+v\n%+v", back, *c)
+	}
+}
