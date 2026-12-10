@@ -1,0 +1,20 @@
+version: 1
+nodes:
+  count: 3
+  command: ./kvnode
+workload:
+  type: kv
+  clients: 3
+  ops: 200
+faults:
+  - fault: delay
+    amount: 1ms-50ms
+  - fault: drop
+    chance: 0.02
+  - fault: crash
+    every: 5s-20s
+    restart_after: 1s-3s
+checkers:
+  - acked-writes
+run:
+  duration: 120s
