@@ -12,9 +12,10 @@ CP13 makes `diaspore.yaml` describe a whole run, so a run can be shared and repe
 
 The file is the draft in build guide Appendix B. It lives in internal/config.
 
-**Required:** `version` (must be 1), `nodes.count` (at least 1), `nodes.command`, and `run.duration` (more than 0). **Optional, empty by default:** `workload`, `faults`, and `checkers`. Diaspore fills in nothing else, so the file a user reads is the run they get. The seed is not in the file. It comes from the command line, so one file can be swept across many seeds.
+**Required:** `version` (must be 1), `nodes.count` (at least 1), `nodes.command`, and `run.duration` (more than 0). **Optional:** `nodes.timeout`, `workload`, `faults`, and `checkers`. The loader fills in no defaults, so the file a user reads is the run they get: a missing section stays empty, and a missing timeout stays 0, which the process driver reads as its 10 second default. The seed is not in the file. It comes from the command line, so one file can be swept across many seeds.
 
 - `nodes.command` is either one string, the program, or a list: the program, then its arguments, such as `[node, ring.js]`. A single string is never split on spaces. A relative path with a slash, like `./kvnode`, starts at the config file's directory, so a run works from any folder. A bare name, like `node`, is found on PATH. Nodes are named `n1` to `nN`.
+- `nodes.timeout` is optional: the real-time watchdog limit per reply from ADR 0010, such as `10s` or `2.5s`. Left out, the driver uses 10 seconds. It is real time, not virtual time, so it may be fractional and is not part of the trace.
 - `workload` takes `type` (only `kv`), `clients`, and `ops`, each at least 1.
 - `faults` is a list of rules, each starting with `fault:`. Each kind takes only its own fields: `delay` takes `amount` and an optional `chance` (default: every message), `drop` and `duplicate` take `chance`, and `crash` takes `every` and `restart_after`. CP14 and CP15 add fields and the `partition` kind here.
 - `checkers` lists names from `acked-writes` and `linearizability`, each at most once. Checkers need a `workload`, since they read the client history.
