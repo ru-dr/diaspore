@@ -22,7 +22,6 @@ func Fixed(delay sim.Time) Router {
 	}
 }
 
-// Config wires a driver to one run.
 type Config struct {
 	Capitulum *capitulum.Capitulum
 	Route     Router                                       // nil means Fixed(0)
@@ -35,7 +34,7 @@ type Config struct {
 type Stats struct {
 	Events        int // every event handled
 	Starts        int // starts and restarts
-	Crashes       int // crashes applied
+	Crashes       int
 	Messages      int // messages delivered to a floret
 	Dropped       int // messages to a node that was down (ADR 0010)
 	Timers        int // timers that fired
@@ -50,7 +49,6 @@ type Driver struct {
 	Stats Stats
 }
 
-// New makes a driver for one run.
 func New(cfg Config) (*Driver, error) {
 	if cfg.Capitulum == nil {
 		return nil, errors.New("lockstep: a capitulum is required")

@@ -11,16 +11,13 @@ import (
 	"time"
 )
 
-// event is a typical message event Diaspore would send.
 const event = `{"type":"message","time":1250,"from":"c1","body":{"op":"put","key":"x","value":5}}`
 
-// reply is a typical done a floret would send back.
 const reply = `{"type":"done","send":[{"to":"n2","body":{"op":"replicate","key":"x","value":5}}]}`
 
 // nodeChild is a minimal JavaScript floret that answers every line with one reply.
 const nodeChild = "const rl=require('readline').createInterface({input:process.stdin});rl.on('line',()=>process.stdout.write('" + reply + "\\n'));"
 
-// must stops the program on any setup error.
 func must(err error) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -63,7 +60,6 @@ func main() {
 	w := bufio.NewWriter(stdin)
 	r := bufio.NewReader(stdout)
 
-	// roundTrip sends one event line and waits for one reply line.
 	roundTrip := func() time.Duration {
 		t := time.Now()
 		w.WriteString(event + "\n")

@@ -11,7 +11,6 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// compileSchema loads a schema from the repo's schema directory by name.
 func compileSchema(t *testing.T, name string) *jsonschema.Schema {
 	t.Helper()
 	f, err := os.Open(filepath.Join("..", "..", "schema", name))
@@ -36,7 +35,6 @@ func compileSchema(t *testing.T, name string) *jsonschema.Schema {
 	return sch
 }
 
-// schemaCheck validates raw JSON against a compiled schema.
 func schemaCheck(sch *jsonschema.Schema, raw []byte) error {
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {

@@ -168,7 +168,6 @@ func TestSameInputSameHash(t *testing.T) {
 	}
 }
 
-// failWriter fails every write.
 type failWriter struct{}
 
 func (failWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
@@ -188,7 +187,6 @@ func TestFailedWriteSticks(t *testing.T) {
 	}
 }
 
-// TestLineNeedsKind: a line without a kind is refused.
 func TestLineNeedsKind(t *testing.T) {
 	if err := New(&bytes.Buffer{}).Write(Line{Step: 1}); err == nil {
 		t.Fatal("a line with no kind should be refused")

@@ -17,12 +17,10 @@ type Clock struct {
 	currTime Time
 }
 
-// simClock returns a new clock starting at time 0.
 func simClock() *Clock {
 	return &Clock{}
 }
 
-// Now returns the current virtual time.
 func (c *Clock) Now() Time {
 	return c.currTime
 }

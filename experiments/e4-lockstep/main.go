@@ -22,7 +22,6 @@ import (
 	"github.com/ru-dr/diaspore/internal/sim"
 )
 
-// must stops the experiment on any setup error.
 func must(err error) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e4:", err)
@@ -30,7 +29,6 @@ func must(err error) {
 	}
 }
 
-// buildGoRing compiles the Go ring floret once and returns its path.
 func buildGoRing(dir string) string {
 	out := filepath.Join(dir, "ring")
 	if runtime.GOOS == "windows" {
@@ -51,7 +49,6 @@ func names(n int) []string {
 	return out
 }
 
-// runOnce runs one ring of n florets for the given number of hops and returns its metrics.
 func runOnce(command []string, n int) (metrics.Summary, error) {
 	launch := func(name string) (capitulum.Node, error) {
 		return floret.Start(floret.Config{Name: name, Command: command})

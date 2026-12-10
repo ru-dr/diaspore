@@ -13,7 +13,6 @@ type Source struct {
 	streams    map[string]*rand.Rand
 }
 
-// NewSource creates a Source for the given master seed.
 func NewSource(masterSeed uint64) *Source {
 	sMap := make(map[string]*rand.Rand)
 	return &Source{

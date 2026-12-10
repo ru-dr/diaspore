@@ -18,7 +18,6 @@ const (
 	EventStart
 )
 
-// String implements fmt.Stringer.
 func (k EventKind) String() string {
 	switch k {
 	case EventMessage:
@@ -65,17 +64,14 @@ func NewMessage(t Time, to, from, body string) Event {
 	return Event{Time: t, Kind: EventMessage, Node: to, Message: MessageData{From: from, Body: body}}
 }
 
-// NewTimer builds a timer event for node.
 func NewTimer(t Time, node, id string, gen uint64) Event {
 	return Event{Time: t, Kind: EventTimer, Node: node, Timer: TimerData{ID: id, Gen: gen}}
 }
 
-// NewCrash builds a crash event for node.
 func NewCrash(t Time, node string) Event {
 	return Event{Time: t, Kind: EventCrash, Node: node}
 }
 
-// NewStart builds a start event for node.
 func NewStart(t Time, node string) Event {
 	return Event{Time: t, Kind: EventStart, Node: node}
 }

@@ -71,7 +71,6 @@ func (r *Recorder) Summary() Summary {
 	return s
 }
 
-// summarize computes count, mean, percentiles and max for one list of durations.
 func summarize(ds []time.Duration) Latency {
 	if len(ds) == 0 {
 		return Latency{}

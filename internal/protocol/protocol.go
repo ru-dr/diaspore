@@ -17,7 +17,6 @@ const Version = 1
 // MaxInt is the largest integer a JavaScript number holds exactly (2^53 - 1).
 const MaxInt = 1<<53 - 1
 
-// Event and reply type names.
 const (
 	TypeInit    = "init"
 	TypeMessage = "message"
@@ -85,12 +84,10 @@ func NewInit(node string, peers []string, randSeed int64, t vtime.Time, stored m
 	return Init{Type: TypeInit, Protocol: Version, Node: node, Peers: peers, RandSeed: randSeed, Time: t, Stored: stored}
 }
 
-// NewMessage builds a message event.
 func NewMessage(t vtime.Time, from string, body json.RawMessage) Message {
 	return Message{Type: TypeMessage, Time: t, From: from, Body: body}
 }
 
-// NewTimer builds a timer event.
 func NewTimer(t vtime.Time, id string) Timer {
 	return Timer{Type: TypeTimer, Time: t, ID: id}
 }
@@ -254,7 +251,6 @@ func checkTime(t vtime.Time) error {
 	return nil
 }
 
-// isObject reports whether raw JSON is an object.
 func isObject(raw json.RawMessage) bool {
 	t := bytes.TrimSpace(raw)
 	return len(t) > 0 && t[0] == '{'

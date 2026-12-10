@@ -74,7 +74,6 @@ func (f *fakeNode) Send(e any) (*protocol.Done, error) {
 	return f.answer(e), nil
 }
 
-// answer returns the scripted reply, or an empty done.
 func (f *fakeNode) answer(e any) *protocol.Done {
 	if f.reply != nil {
 		if d := f.reply(e); d != nil {
@@ -117,10 +116,8 @@ func newFake(t *testing.T, behave map[string]replyFunc) (*Capitulum, *fakes) {
 	return c, l
 }
 
-// str returns a pointer to s, for store values.
 func str(s string) *string { return &s }
 
-// setTimer is a reply that sets one timer.
 func setTimer(id string, after vtime.Time) *protocol.Done {
 	return &protocol.Done{Type: protocol.TypeDone, SetTimers: []protocol.SetTimer{{ID: id, After: after}}}
 }
@@ -244,7 +241,6 @@ func TestStartTwiceRefused(t *testing.T) {
 	}
 }
 
-// TestCloseStopsEveryNode: Close stops all running nodes.
 func TestCloseStopsEveryNode(t *testing.T) {
 	c, l := newFake(t, nil)
 	for _, n := range c.Names() {

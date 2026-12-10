@@ -102,7 +102,6 @@ func (t *Writer) Sum() string {
 	return hex.EncodeToString(t.hasher.Sum(nil))
 }
 
-// Err returns the first write error, or nil.
 func (t *Writer) Err() error {
 	return t.err
 }
