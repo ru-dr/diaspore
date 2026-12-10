@@ -86,14 +86,41 @@ func TestRunReportsConfigErrors(t *testing.T) {
 	}
 }
 
-// TestSeedArtMatchesBrandAsset: the embedded copy must stay identical to docs/assets/seed.txt.
-func TestSeedArtMatchesBrandAsset(t *testing.T) {
-	want, err := os.ReadFile(filepath.Join("..", "..", "docs", "assets", "seed.txt"))
+// TestMarkMatchesBrandAsset: the embedded copy must stay identical to docs/assets/mark-color.svg.
+func TestMarkMatchesBrandAsset(t *testing.T) {
+	want, err := os.ReadFile(filepath.Join("..", "..", "docs", "assets", "mark-color.svg"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seedArt != string(want) {
-		t.Fatal("cmd/diaspore/seed.txt differs from docs/assets/seed.txt; copy the asset again")
+	if markSVG != string(want) {
+		t.Fatal("cmd/diaspore/mark.svg differs from docs/assets/mark-color.svg; copy the asset again")
+	}
+}
+
+// TestMarkRows: one terminal row per row of the mark, and every bar of the SVG drawn as its own run of cells.
+func TestMarkRows(t *testing.T) {
+	rows, pos := markRows()
+	if len(rows) != 25 {
+		t.Fatalf("the mark has 25 rows, got %d", len(rows))
+	}
+	runs := 0
+	for _, r := range rows {
+		runs += len(strings.Fields(r))
+	}
+	if want := strings.Count(markSVG, "<rect"); runs != want {
+		t.Fatalf("drew %d bars, the mark has %d", runs, want)
+	}
+	if pos[0] < 0 || pos[24] > 1 || pos[0] >= pos[24] {
+		t.Fatalf("gradient positions run from %v to %v", pos[0], pos[24])
+	}
+}
+
+func TestGradientEnds(t *testing.T) {
+	if gradientAt(gradientLight, 0) != gradientLight[0] || gradientAt(gradientLight, 0.45) != gradientLight[1] || gradientAt(gradientLight, 1) != gradientLight[2] {
+		t.Fatal("the gradient must hit each brand stop exactly")
+	}
+	if got := colorize("x", [3]uint8{1, 2, 3}); got != "\x1b[38;2;1;2;3mx\x1b[0m" {
+		t.Fatalf("colorize = %q", got)
 	}
 }
 
@@ -105,14 +132,11 @@ func TestBanner(t *testing.T) {
 			t.Fatalf("%v: exit %d", args, code)
 		}
 		out := stdout.String()
-		if !strings.Contains(out, "━━━━━━━━━━━━━━━") || !strings.Contains(out, "▪") || !strings.Contains(out, "Diaspore") || !strings.Contains(out, "version ") {
+		if !strings.Contains(out, "▆▆▆▆▆▆▆▆▆▆▆▆▆▆") || !strings.Contains(out, "Diaspore") || !strings.Contains(out, "version ") {
 			t.Fatalf("%v: banner missing the seed or the name:\n%s", args, out)
 		}
 		if strings.Contains(out, "\x1b") {
-			t.Fatalf("%v: the banner must not use color escapes", args)
-		}
-		if len(strings.Split(strings.TrimRight(seedArt, "\n"), "\n")) > strings.Count(out, "\n") {
-			t.Fatalf("%v: banner dropped rows of the seed", args)
+			t.Fatalf("%v: output that is not a terminal must not get color escapes", args)
 		}
 	}
 	var stdout, stderr bytes.Buffer
@@ -122,7 +146,21 @@ func TestBanner(t *testing.T) {
 	}
 	stdout.Reset()
 	dispatch([]string{"help"}, &stdout, &stderr)
-	if strings.Contains(stdout.String(), "▪") || !strings.HasPrefix(stdout.String(), "Diaspore: seeds for failures.") {
+	if strings.Contains(stdout.String(), "▆") || !strings.HasPrefix(stdout.String(), "Diaspore: seeds for failures.") {
 		t.Fatalf("help prints only the name, not the seed:\n%s", stdout.String())
+	}
+}
+
+// TestColorBanner: with color, each row of bars gets one 24-bit color and the text stays uncolored.
+func TestColorBanner(t *testing.T) {
+	out := banner(true)
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	for i, l := range lines {
+		if !strings.HasPrefix(l, "\x1b[38;2;") || strings.Count(l, "\x1b[0m") != 1 {
+			t.Fatalf("row %d is not one colored run: %q", i, l)
+		}
+		if strings.Contains(l, "Diaspore") && strings.Index(l, "Diaspore") < strings.Index(l, "\x1b[0m") {
+			t.Fatal("the name must not be colored")
+		}
 	}
 }

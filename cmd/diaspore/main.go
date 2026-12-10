@@ -2,7 +2,6 @@
 package main
 
 import (
-	_ "embed"
 	"fmt"
 	"io"
 	"os"
@@ -10,12 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 )
-
-// seedArt is docs/assets/seed.txt, the mark in terminal characters (brand-guide.md, Terminal).
-// A test keeps the two copies identical.
-//
-//go:embed seed.txt
-var seedArt string
 
 // version is set at release with -ldflags "-X main.version=..."; until v0.1.0 it is dev.
 var version = "dev"
@@ -37,14 +30,14 @@ func main() {
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		// The first-run screen: the seed, then how to use it.
-		fmt.Fprint(stdout, banner()+"\n"+usage)
+		fmt.Fprint(stdout, banner(useColor())+"\n"+usage)
 		return 0
 	}
 	switch args[0] {
 	case "run":
 		return runCmd(args[1:], stdout, stderr)
 	case "version", "-version", "--version":
-		fmt.Fprint(stdout, banner())
+		fmt.Fprint(stdout, banner(useColor()))
 		return 0
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, "Diaspore: seeds for failures.\n\n"+usage)
@@ -55,12 +48,17 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// banner sets the name, tagline, and version beside the seed, plain text with no color (brand-guide.md).
-func banner() string {
-	rows := strings.Split(strings.TrimRight(seedArt, "\n"), "\n")
+// banner sets the name, tagline, and version beside the seed, drawn from the real mark. With color it uses
+// the seed gradient on the bars only; the text stays in the terminal's own color (brand-guide.md, Terminal).
+func banner(color bool) string {
+	rows, pos := markRows()
 	width := 0
 	for _, r := range rows {
 		width = max(width, utf8.RuneCountInString(r))
+	}
+	stops := gradientDark
+	if lightBackground() {
+		stops = gradientLight
 	}
 	side := map[int]string{
 		9:  "Diaspore",
@@ -71,7 +69,11 @@ func banner() string {
 	}
 	var b strings.Builder
 	for i, r := range rows {
-		b.WriteString(r)
+		if color {
+			b.WriteString(colorize(r, gradientAt(stops, pos[i])))
+		} else {
+			b.WriteString(r)
+		}
 		if text, ok := side[i]; ok {
 			b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+4))
 			b.WriteString(text)
