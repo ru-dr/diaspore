@@ -10,7 +10,7 @@ Every floret reply can carry storage, timer changes, sends, and log lines, and P
 
 ## Decision
 
-The capitulum applies every reply and returns `Effects` to the CP9 handler (`internal/lockstep`), which the loop calls for each event as a `sim.Handler`. It first checks every send target, so a bad reply changes nothing. Then it merges `store`, cancels timers, and sets timers, in that order. `Effects` lists the timers to schedule, the sends for the simulated network, and the log lines for the trace, each in the order the floret listed them.
+The capitulum applies every reply and returns `Effects` to the CP9 handler (`internal/lockstep`), which the loop calls for each event as a `sim.Handler`. It first checks every send target, so a bad reply changes nothing. Then it merges `store`, cancels timers, and sets timers, in that order. `Effects` lists the timers to schedule, the sends for the simulated network, and the log lines, each in the order the floret listed them. It also carries the event that was sent and the reply that came back, which the handler writes to the trace (ADR 0014).
 
 Every timer that is set gets a new generation number from one counter that only goes up, in event order, so it is deterministic. The handler schedules a timer event with its node, id, time, and generation. When the event pops, the handler calls `FireTimer`. If that generation is no longer the current one, because the timer was cancelled, replaced, or wiped by a crash, nothing is sent.
 

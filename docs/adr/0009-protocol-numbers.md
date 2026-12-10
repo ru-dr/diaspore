@@ -10,7 +10,7 @@ Appendix A of the build guide never says what unit time is in, while the CP1 clo
 
 ## Decision
 
-`time` and `after` are integer microseconds, the same unit as `sim.Time`.
+`time` and `after` are integer microseconds, the same unit as `vtime.Time`.
 
 Every integer in the protocol stays from 0 to 2^53 - 1, including `rand_seed`. Diaspore masks each floret's derived seed into that range before sending it.
 

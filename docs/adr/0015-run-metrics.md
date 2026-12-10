@@ -18,4 +18,4 @@ Sweep metrics (Prometheus on workers and the coordinator, CloudWatch for machine
 
 ## Consequences
 
-Every run, on any machine, produces a metrics file that E4 and the dashboards can read, and determinism is untouched, but the numbers are real-time measurements, so they differ between runs and machines, and they must never be used to make a decision inside a run.
+Any run that wraps its handler, the E4 experiment today and `diaspore run` once it exists, can write a metrics file that E4 and the dashboards can read, and determinism is untouched, but the numbers are real-time measurements, so they differ between runs and machines, and they must never be used to make a decision inside a run.
