@@ -3,6 +3,8 @@ package sim
 import (
 	"errors"
 	"fmt"
+
+	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
 // ErrPast means an event was scheduled before the current virtual time.
@@ -40,23 +42,23 @@ func (r StopReason) String() string {
 
 type Result struct {
 	Reason StopReason
-	Time   Time // virtual time of the last handled event
-	Steps  int  // events handled
+	Time   vtime.Time // virtual time of the last handled event
+	Steps  int        // events handled
 }
 
 // Sim runs events in time order, one at a time, with no goroutines.
 type Sim struct {
 	clock *Clock
 	queue *eventQueue
-	limit Time
+	limit vtime.Time
 }
 
 // New returns a Sim that handles events up to and including time limit.
-func New(limit Time) *Sim {
+func New(limit vtime.Time) *Sim {
 	return &Sim{clock: simClock(), queue: newQueue(), limit: limit}
 }
 
-func (s *Sim) Now() Time {
+func (s *Sim) Now() vtime.Time {
 	return s.clock.Now()
 }
 

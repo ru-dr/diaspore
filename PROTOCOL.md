@@ -21,7 +21,7 @@ Version: 1
 |---|---|---|
 | stdin | Diaspore to floret | Events, one per line |
 | stdout | floret to Diaspore | Replies, one per line, and nothing else |
-| stderr | floret to Diaspore | Free-form debug output. Saved to a file per floret. Never parsed, never part of the trace. |
+| stderr | floret to Diaspore | Free-form debug output. Never parsed, never part of the trace. The last lines appear in floret errors; `diaspore run` will save it to a file per floret. |
 
 - **Framing:** every message is one JSON object on one line (JSON Lines), ending in `\n`.
   - Diaspore accepts `\n` or `\r\n` when reading, and always writes `\n`.
@@ -178,7 +178,7 @@ In this order:
 
 ## 8. Errors
 
-Every problem below stops the run. Unless noted, the run is recorded as a failure with a `.pappus` file, the same as a checker failure, because the same seed reproduces it.
+Every problem below stops the run. Unless noted, once `.pappus` files exist (CP19) the run is also recorded as a failure with one, the same as a checker failure, because the same seed reproduces it.
 
 | Problem | Reason given |
 |---|---|
@@ -193,7 +193,7 @@ Every problem below stops the run. Unless noted, the run is recorded as a failur
 | No reply within the watchdog limit | `floret n2: no reply within 10s of real time`. Marked as a hang, since machine speed can change whether it happens. |
 | `protocol` missing or different in the reply to `init` | Plain error before the simulation starts. No `.pappus`. |
 
-- The watchdog limit is 10 seconds of real time by default and can be changed in `diaspore.yaml`.
+- The watchdog limit is 10 seconds of real time by default and can be changed with `nodes.timeout` in `diaspore.yaml`.
 - The watchdog only decides when to give up. It never affects virtual time or the trace.
 
 ---

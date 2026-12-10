@@ -67,7 +67,7 @@ type Florets struct {
 }
 
 type Run struct {
-	Duration sim.Time §yaml:"duration"§ // from "120s"
+	Duration vtime.Time §yaml:"duration"§ // from "120s"
 	Watchdog Real     §yaml:"watchdog"§ // real time, default 10s
 }
 
@@ -149,7 +149,7 @@ Adding src.Stream("duplicate") later does not change d or w.` } },
   cp: "CP1", owner: "Rudra", status: "built", adr: "ADR 0003", file: "internal/sim/clock.go",
   what: "Diaspore's own time. A number in microseconds that only the main loop moves. It never reads a wall clock.",
   takes: [["advanceTo(t)", "the time of the event the loop just popped"]],
-  gives: [["Now()", "the current virtual time, sim.Time"], ["ErrBackward", "if asked to move back"]],
+  gives: [["Now()", "the current virtual time, vtime.Time"], ["ErrBackward", "if asked to move back"]],
   uses: ["errors (no time package at all)"],
   steps: [
     "Starts at 0.",
@@ -508,7 +508,7 @@ round trip ≈ 7.7 µs for a Go floret (E4)` } },
   what: "The contract between Diaspore and any floret: three events in (init, message, timer), one reply out (done), as JSON lines.",
   takes: [["reply line", "[]byte from a floret's stdout"], ["event fields", "to build init, message, timer"]],
   gives: [["*protocol.Done", "or an error naming the problem"], ["Init / Message / Timer", "values ready to encode"]],
-  uses: ["encoding/json with DisallowUnknownFields", "sim.Time", "schema/*.json (checked against the Go code in tests)"],
+  uses: ["encoding/json with DisallowUnknownFields", "vtime.Time", "schema/*.json (checked against the Go code in tests)"],
   steps: [
     "Replies are strict: unknown fields, trailing data, wrong types are errors.",
     "Events are lenient: florets ignore fields they don't know.",

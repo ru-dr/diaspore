@@ -50,13 +50,13 @@ func TestMain(m *testing.M) {
 }
 
 // replyFunc decides a fake node's reply to one event; nil means an empty done.
-type replyFunc func(event any) *protocol.Done
+type replyFunc func(event protocol.Event) *protocol.Done
 
 // fakeNode is an in-memory floret that records what the capitulum sends it.
 type fakeNode struct {
 	reply  replyFunc
 	inits  []protocol.Init
-	sent   []any
+	sent   []protocol.Event
 	killed bool
 	closed bool
 }
@@ -69,12 +69,12 @@ func (f *fakeNode) SendInit(i protocol.Init) (*protocol.Done, error) {
 	return d, nil
 }
 
-func (f *fakeNode) Send(e any) (*protocol.Done, error) {
+func (f *fakeNode) Send(e protocol.Event) (*protocol.Done, error) {
 	f.sent = append(f.sent, e)
 	return f.answer(e), nil
 }
 
-func (f *fakeNode) answer(e any) *protocol.Done {
+func (f *fakeNode) answer(e protocol.Event) *protocol.Done {
 	if f.reply != nil {
 		if d := f.reply(e); d != nil {
 			return d
@@ -264,7 +264,7 @@ func TestCloseStopsEveryNode(t *testing.T) {
 // TestSendTargetsChecked: no sends to yourself or to unknown names; registered clients are fine.
 func TestSendTargetsChecked(t *testing.T) {
 	sendTo := func(to string) replyFunc {
-		return func(e any) *protocol.Done {
+		return func(e protocol.Event) *protocol.Done {
 			if _, ok := e.(protocol.Message); ok {
 				return &protocol.Done{Type: protocol.TypeDone, Send: []protocol.Send{{To: to, Body: json.RawMessage(`{}`)}}}
 			}
@@ -305,7 +305,7 @@ func TestSendTargetsChecked(t *testing.T) {
 
 // TestTimerFiresAtNowPlusAfter: a timer set at time t with delay d is scheduled for t + d.
 func TestTimerFiresAtNowPlusAfter(t *testing.T) {
-	c, _ := newFake(t, map[string]replyFunc{"n1": func(any) *protocol.Done { return setTimer("election", 300000) }})
+	c, _ := newFake(t, map[string]replyFunc{"n1": func(protocol.Event) *protocol.Done { return setTimer("election", 300000) }})
 	eff, err := c.Start("n1", 50)
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +328,7 @@ func TestTimerFiresAtNowPlusAfter(t *testing.T) {
 
 // TestCancelStopsTimer: a cancelled timer is skipped when its event pops.
 func TestCancelStopsTimer(t *testing.T) {
-	reply := func(e any) *protocol.Done {
+	reply := func(e protocol.Event) *protocol.Done {
 		if _, ok := e.(protocol.Message); ok {
 			return &protocol.Done{Type: protocol.TypeDone, CancelTimers: []string{"election"}}
 		}
@@ -350,7 +350,7 @@ func TestCancelStopsTimer(t *testing.T) {
 
 // TestSettingAgainMovesTimer: setting the same id again replaces it, so only the newer one fires.
 func TestSettingAgainMovesTimer(t *testing.T) {
-	c, _ := newFake(t, map[string]replyFunc{"n1": func(any) *protocol.Done { return setTimer("election", 300000) }})
+	c, _ := newFake(t, map[string]replyFunc{"n1": func(protocol.Event) *protocol.Done { return setTimer("election", 300000) }})
 	first, err := c.Start("n1", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -373,7 +373,7 @@ func TestSettingAgainMovesTimer(t *testing.T) {
 
 // TestCancelThenSetInOneReply: within one reply, cancel runs before set, so the timer stays set.
 func TestCancelThenSetInOneReply(t *testing.T) {
-	reply := func(any) *protocol.Done {
+	reply := func(protocol.Event) *protocol.Done {
 		d := setTimer("election", 500)
 		d.CancelTimers = []string{"election", "never-set"}
 		return d
@@ -390,7 +390,7 @@ func TestCancelThenSetInOneReply(t *testing.T) {
 
 // TestCrashWipesTimers: timers set before a crash never fire after the restart (ADR 0010).
 func TestCrashWipesTimers(t *testing.T) {
-	c, _ := newFake(t, map[string]replyFunc{"n1": func(e any) *protocol.Done {
+	c, _ := newFake(t, map[string]replyFunc{"n1": func(e protocol.Event) *protocol.Done {
 		if _, ok := e.(protocol.Init); ok {
 			return setTimer("election", 300000)
 		}
@@ -445,7 +445,7 @@ func runTimers(t *testing.T, c *Capitulum, pending []TimerSet, end vtime.Time) [
 // TestHeartbeat is the build guide's CP10 test: a 100 ms heartbeat run for 1 s sends 10 heartbeats.
 // Predicted on paper: the timer fires at 100, 200, ..., 1000 ms, and each firing sends one heartbeat.
 func TestHeartbeat(t *testing.T) {
-	heartbeat := func(e any) *protocol.Done {
+	heartbeat := func(e protocol.Event) *protocol.Done {
 		d := setTimer("heartbeat", 100000)
 		if _, ok := e.(protocol.Timer); ok {
 			d.Send = []protocol.Send{{To: "n2", Body: json.RawMessage(`{"op":"heartbeat"}`)}}
@@ -469,7 +469,7 @@ func TestHeartbeat(t *testing.T) {
 
 // TestStoreMergesAndDeletes: store sets listed keys, null deletes, and missing keys stay.
 func TestStoreMergesAndDeletes(t *testing.T) {
-	reply := func(e any) *protocol.Done {
+	reply := func(e protocol.Event) *protocol.Done {
 		if _, ok := e.(protocol.Init); ok {
 			return &protocol.Done{Type: protocol.TypeDone, Store: map[string]*string{"a": str("1"), "b": str("2")}}
 		}

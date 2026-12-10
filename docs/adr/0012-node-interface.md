@@ -23,4 +23,4 @@ The capitulum builds each `init` itself. Peers are the other nodes in a fixed or
 
 ## Consequences
 
-The loop and the capitulum can be tested with fake in-memory florets, and a new driver only has to implement four methods, but every driver must keep the one-event, one-reply rule, and the interface will need a new method if the protocol ever adds a new kind of event.
+The loop and the capitulum can be tested with fake in-memory florets, and a new driver only has to implement four methods, but every driver must keep the one-event, one-reply rule, and a new kind of event needs only a new type that implements `protocol.Event`, which `Send` takes.

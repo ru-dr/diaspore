@@ -265,11 +265,10 @@ diaspore/
 ├── schema/
 │   ├── event.schema.json            CP7
 │   └── reply.schema.json            CP7
-├── testdata/florets/
+├── testdata/
 │   ├── echo/                        CP8
-│   ├── garbage/                     CP8
+│   ├── garbage/                     CP8, -mode silent is the CP9 hang floret
 │   ├── ring/                        CP9
-│   ├── hang/                        CP9
 │   ├── counter/                     CP11
 │   └── clock-reader/                CP12
 ├── examples/

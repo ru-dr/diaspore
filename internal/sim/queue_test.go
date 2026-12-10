@@ -1,14 +1,18 @@
 package sim
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ru-dr/diaspore/internal/vtime"
+)
 
 func TestQueueTimeOrder(t *testing.T) {
 	q := newQueue()
-	for _, at := range []Time{300, 100, 200} {
+	for _, at := range []vtime.Time{300, 100, 200} {
 		q.push(Event{Time: at})
 	}
 
-	for _, want := range []Time{100, 200, 300} {
+	for _, want := range []vtime.Time{100, 200, 300} {
 		peeked, ok := q.peek()
 		if !ok {
 			t.Fatalf("peek(): ok = false, want event at %d", want)
@@ -70,9 +74,9 @@ func TestQueueEmpty(t *testing.T) {
 // and checks every pop against the expected answer.
 func TestQueueMixedPushAndPop(t *testing.T) {
 	steps := []struct {
-		op    string // "push" or "pop"
-		time  Time   // push only
-		label string // push: the event's label; pop: the label we expect ("" means empty)
+		op    string     // "push" or "pop"
+		time  vtime.Time // push only
+		label string     // push: the event's label; pop: the label we expect ("" means empty)
 	}{
 		{"push", 40, "a"},
 		{"push", 10, "b"},

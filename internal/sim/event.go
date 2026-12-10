@@ -1,6 +1,10 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/ru-dr/diaspore/internal/vtime"
+)
 
 // EventKind says what Diaspore must do when an event is popped.
 type EventKind int
@@ -36,7 +40,7 @@ func (k EventKind) String() string {
 // Event is one action Diaspore must do at a virtual time. See ADR 0005.
 // Build it with a New function, so each kind gets the right fields.
 type Event struct {
-	Time Time // when it happens; the queue orders by this
+	Time vtime.Time // when it happens; the queue orders by this
 	Kind EventKind
 	Node string // who it is for: a node, or a client for EventMessage
 
@@ -60,18 +64,18 @@ type TimerData struct {
 }
 
 // NewMessage builds a message event for to, sent by from.
-func NewMessage(t Time, to, from, body string) Event {
+func NewMessage(t vtime.Time, to, from, body string) Event {
 	return Event{Time: t, Kind: EventMessage, Node: to, Message: MessageData{From: from, Body: body}}
 }
 
-func NewTimer(t Time, node, id string, gen uint64) Event {
+func NewTimer(t vtime.Time, node, id string, gen uint64) Event {
 	return Event{Time: t, Kind: EventTimer, Node: node, Timer: TimerData{ID: id, Gen: gen}}
 }
 
-func NewCrash(t Time, node string) Event {
+func NewCrash(t vtime.Time, node string) Event {
 	return Event{Time: t, Kind: EventCrash, Node: node}
 }
 
-func NewStart(t Time, node string) Event {
+func NewStart(t vtime.Time, node string) Event {
 	return Event{Time: t, Kind: EventStart, Node: node}
 }
