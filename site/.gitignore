@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Copied from docs/assets by scripts/copy-brand.mjs
+public/brand/
+public/atlas/assets/
+
+# Milling trial fonts (205TF). Trial licence: local preview only, never commit or deploy.
+public/fonts/

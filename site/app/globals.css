@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Brand tokens (docs/brand-guide.md, site/DESIGN.md). Light only: one paper, one ink. */
+:root {
+  --c-paper: #F5F4F0; --c-ink: #1A1A18; --c-muted: #6A675E; --c-faint: #868278; --c-line: #E6E3DC; --c-card: #FFFFFF; --c-fail: #F26B5E;
+  --seed-1: #5FD85A; --seed-2: #EDB52B; --seed-3: #F26B5E; /* the lockup's seed gradient */
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-paper: var(--c-paper);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-line: var(--c-line);
+  --color-card: var(--c-card);
+  --color-fail: var(--c-fail);
+  --color-seed-1: var(--seed-1);
+  --color-seed-2: var(--seed-2);
+  --color-seed-3: var(--seed-3);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), system-ui, sans-serif;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 1s var(--ease-out-expo) both;
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+}
+
+/* Scroll reveal (components/Reveal.tsx): only elements the script marked "out" ever hide. */
+[data-reveal] { transition: opacity .9s var(--ease-out-expo), transform .9s var(--ease-out-expo), filter .9s var(--ease-out-expo); }
+[data-reveal="out"] { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+
