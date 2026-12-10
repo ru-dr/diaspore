@@ -67,7 +67,7 @@ func Create(path string) (*Writer, error) {
 }
 
 // Step writes the line for one event sent to node at time t and the reply it got back.
-func (t *Writer) Step(step int, at vtime.Time, node string, event any, reply *protocol.Done) error {
+func (t *Writer) Step(step int, at vtime.Time, node string, event protocol.Event, reply *protocol.Done) error {
 	return t.Write(Line{Kind: KindStep, Step: step, Time: at, Node: node, Event: event, Reply: reply})
 }
 

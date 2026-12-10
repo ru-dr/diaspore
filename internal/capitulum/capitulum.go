@@ -15,7 +15,7 @@ type Node interface {
 	// SendInit starts or restarts the floret with init.
 	SendInit(protocol.Init) (*protocol.Done, error)
 	// Send hands it one message or timer event.
-	Send(event any) (*protocol.Done, error)
+	Send(event protocol.Event) (*protocol.Done, error)
 	// Kill crashes it at once.
 	Kill() error
 	// Close stops it at the end of a run.
@@ -34,7 +34,7 @@ type Effects struct {
 	Sends  []protocol.Send // messages for the simulated network, in listed order
 	Logs   []string        // lines for the trace
 
-	Event any            // the event the floret was sent: protocol.Init, Message, or Timer, for the trace (CP5)
+	Event protocol.Event // the event the floret was sent, for the trace (CP5)
 	Reply *protocol.Done // the reply it sent back, for the trace (CP5)
 }
 
@@ -131,7 +131,7 @@ func (c *Capitulum) Start(name string, t vtime.Time) (Effects, error) {
 }
 
 // Send hands one message or timer event to a running node at time now and applies its reply.
-func (c *Capitulum) Send(name string, now vtime.Time, event any) (Effects, error) {
+func (c *Capitulum) Send(name string, now vtime.Time, event protocol.Event) (Effects, error) {
 	if err := c.known(name); err != nil {
 		return Effects{}, err
 	}
@@ -177,7 +177,7 @@ func (c *Capitulum) Close() error {
 }
 
 // apply checks a reply's sends, then merges store, cancels timers and sets timers, in PROTOCOL.md 5.2 order.
-func (c *Capitulum) apply(name string, now vtime.Time, event any, d *protocol.Done) (Effects, error) {
+func (c *Capitulum) apply(name string, now vtime.Time, event protocol.Event, d *protocol.Done) (Effects, error) {
 	// Check every target before changing any state, so a bad reply leaves nothing half applied.
 	for _, s := range d.Send {
 		if err := c.checkTarget(name, s.To); err != nil {

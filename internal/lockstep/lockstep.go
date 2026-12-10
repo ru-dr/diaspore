@@ -10,24 +10,25 @@ import (
 	"github.com/ru-dr/diaspore/internal/protocol"
 	"github.com/ru-dr/diaspore/internal/sim"
 	"github.com/ru-dr/diaspore/internal/trace"
+	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
 // Router decides when, and whether, one send arrives. The CP6 network will be a Router.
-type Router func(now sim.Time, from string, s protocol.Send) []sim.Event
+type Router func(now vtime.Time, from string, s protocol.Send) []sim.Event
 
 // Fixed delivers every send exactly delay microseconds later. It stands in until the CP6 network exists.
-func Fixed(delay sim.Time) Router {
-	return func(now sim.Time, from string, s protocol.Send) []sim.Event {
+func Fixed(delay vtime.Time) Router {
+	return func(now vtime.Time, from string, s protocol.Send) []sim.Event {
 		return []sim.Event{sim.NewMessage(now+delay, s.To, from, string(s.Body))}
 	}
 }
 
 type Config struct {
 	Capitulum *capitulum.Capitulum
-	Route     Router                                       // nil means Fixed(0)
-	OnClient  func(s *sim.Sim, ev sim.Event) error         // messages addressed to clients; nil drops them
-	OnLog     func(now sim.Time, node string, line string) // log lines from replies
-	Trace     *trace.Writer                                // one line per floret reply (CP5); nil writes no trace
+	Route     Router                                         // nil means Fixed(0)
+	OnClient  func(s *sim.Sim, ev sim.Event) error           // messages addressed to clients; nil drops them
+	OnLog     func(now vtime.Time, node string, line string) // log lines from replies
+	Trace     *trace.Writer                                  // one line per floret reply (CP5); nil writes no trace
 }
 
 // Stats counts what the driver did, for tests and the CP25 metrics.

@@ -19,6 +19,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/seed"
 	"github.com/ru-dr/diaspore/internal/sim"
 	"github.com/ru-dr/diaspore/internal/trace"
+	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
 // ringBin is the raw ring floret built once in TestMain.
@@ -46,7 +47,7 @@ func TestMain(m *testing.M) {
 }
 
 type logLine struct {
-	Time sim.Time
+	Time vtime.Time
 	Node string
 	Line string
 }
@@ -75,7 +76,7 @@ func runCluster(t *testing.T, names []string, command func(name string) []string
 	d, err := New(Config{
 		Capitulum: c,
 		Route:     Fixed(100),
-		OnLog:     func(now sim.Time, node, line string) { logs = append(logs, logLine{now, node, line}) },
+		OnLog:     func(now vtime.Time, node, line string) { logs = append(logs, logLine{now, node, line}) },
 		Trace:     tw,
 	})
 	if err != nil {
@@ -104,7 +105,7 @@ func TestRingThreeFlorets(t *testing.T) {
 	order := []string{"n2", "n3", "n1"}
 	for i, l := range logs {
 		hop := i + 1
-		want := logLine{sim.Time(1 + 100*hop), order[i%3], fmt.Sprintf("hop=%d", hop)}
+		want := logLine{vtime.Time(1 + 100*hop), order[i%3], fmt.Sprintf("hop=%d", hop)}
 		if l != want {
 			t.Fatalf("hop %d = %+v, want %+v", hop, l, want)
 		}
@@ -126,7 +127,7 @@ func TestTwentyRunsSameHash(t *testing.T) {
 
 // fakeNode is an in-memory floret whose replies the test scripts.
 type fakeNode struct {
-	reply func(event any) *protocol.Done
+	reply func(event protocol.Event) *protocol.Done
 	fail  error
 }
 
@@ -135,7 +136,7 @@ func (f *fakeNode) SendInit(protocol.Init) (*protocol.Done, error) {
 	return &protocol.Done{Type: protocol.TypeDone, Protocol: &v}, nil
 }
 
-func (f *fakeNode) Send(e any) (*protocol.Done, error) {
+func (f *fakeNode) Send(e protocol.Event) (*protocol.Done, error) {
 	if f.fail != nil {
 		return nil, f.fail
 	}
@@ -202,7 +203,7 @@ func TestCrashWipesTimer(t *testing.T) {
 	n1 := &fakeNode{}
 	d, s := fakeRun(t, n1, Config{})
 	// n1's reply to a message sets a timer for 100 later; then n1 crashes before it fires.
-	n1.reply = func(any) *protocol.Done {
+	n1.reply = func(protocol.Event) *protocol.Done {
 		return &protocol.Done{Type: protocol.TypeDone, SetTimers: []protocol.SetTimer{{ID: "election", After: 100}}}
 	}
 	schedule(t, s, sim.NewStart(0, "n1"), sim.NewMessage(5, "n1", "n2", `{}`), sim.NewCrash(50, "n1"))
@@ -216,7 +217,7 @@ func TestCrashWipesTimer(t *testing.T) {
 
 // TestClientMessagesGoToOnClient: a send to a registered client reaches the workload hook, not a floret.
 func TestClientMessagesGoToOnClient(t *testing.T) {
-	n1 := &fakeNode{reply: func(any) *protocol.Done {
+	n1 := &fakeNode{reply: func(protocol.Event) *protocol.Done {
 		return &protocol.Done{Type: protocol.TypeDone, Send: []protocol.Send{{To: "c1", Body: []byte(`{"op":"put_ok"}`)}}}
 	}}
 	var got []sim.Event
@@ -279,7 +280,7 @@ func traceLines(t *testing.T, data []byte) []trace.Line {
 // A skipped timer and a message to a down node leave no step line, since no floret was sent anything.
 func TestCrashAndRestartInTrace(t *testing.T) {
 	var buf bytes.Buffer
-	n1 := &fakeNode{reply: func(any) *protocol.Done {
+	n1 := &fakeNode{reply: func(protocol.Event) *protocol.Done {
 		return &protocol.Done{Type: protocol.TypeDone, SetTimers: []protocol.SetTimer{{ID: "t", After: 100}}}
 	}}
 	d, s := fakeRun(t, n1, Config{Trace: trace.New(&buf)})
@@ -297,7 +298,7 @@ func TestCrashAndRestartInTrace(t *testing.T) {
 	type want struct {
 		kind  string
 		step  int
-		time  sim.Time
+		time  vtime.Time
 		event string
 	}
 	wants := []want{

@@ -152,7 +152,7 @@ func (p *Process) SendInit(init protocol.Init) (*protocol.Done, error) {
 }
 
 // Send writes one event line and returns the floret's one reply, or gives up after the watchdog limit.
-func (p *Process) Send(event any) (*protocol.Done, error) {
+func (p *Process) Send(event protocol.Event) (*protocol.Done, error) {
 	line, err := json.Marshal(event)
 	if err != nil {
 		return nil, fmt.Errorf("floret %s: encode event: %w", p.name, err)

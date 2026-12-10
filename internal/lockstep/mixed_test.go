@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ru-dr/diaspore/internal/sim"
+	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
 // nodeOrSkip returns the path to node, skipping the test locally but failing it in CI when Node is missing.
@@ -46,7 +47,7 @@ func TestMixedLanguageRing(t *testing.T) {
 	order := []string{"n2", "n3", "n4", "n1"}
 	for i, l := range logs {
 		hop := i + 1
-		want := logLine{sim.Time(1 + 100*hop), order[i%4], fmt.Sprintf("hop=%d", hop)}
+		want := logLine{vtime.Time(1 + 100*hop), order[i%4], fmt.Sprintf("hop=%d", hop)}
 		if l != want {
 			t.Fatalf("hop %d = %+v, want %+v", hop, l, want)
 		}

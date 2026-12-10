@@ -8,13 +8,14 @@ import (
 
 	"github.com/ru-dr/diaspore/internal/protocol"
 	"github.com/ru-dr/diaspore/internal/trace"
+	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
 // pingPongHash is the trace hash of TestLoopPingPong's run. It changes only if the run or the trace format does.
 const pingPongHash = "22e126fad3ecadd3e2ec84da8f2adb5cc8e389959f4d8055a595ebb0e213fecc"
 
 // pingPong has two fake florets bounce a message once per delay, tracing every hop as a step.
-func pingPong(t *testing.T, delays []Time) (Result, []string, string) {
+func pingPong(t *testing.T, delays []vtime.Time) (Result, []string, string) {
 	t.Helper()
 	s := New(1_000_000)
 	if err := s.Schedule(NewMessage(0, "n1", "n2", `{"op":"ping"}`)); err != nil {
@@ -52,8 +53,8 @@ func pingPong(t *testing.T, delays []Time) (Result, []string, string) {
 // TestLoopPingPong has two fake florets bounce a message ten times.
 // The final time must equal the sum of the delays, and the trace hash must not move (CP5).
 func TestLoopPingPong(t *testing.T) {
-	delays := []Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
-	var sum Time
+	delays := []vtime.Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
+	var sum vtime.Time
 	for _, d := range delays {
 		sum += d
 	}
@@ -85,13 +86,13 @@ func TestLoopPingPong(t *testing.T) {
 
 // TestPingPongHash: the same run twice gives the same hash, and changing one delay changes it (CP5).
 func TestPingPongHash(t *testing.T) {
-	delays := []Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
+	delays := []vtime.Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
 	_, _, a := pingPong(t, delays)
 	_, _, b := pingPong(t, delays)
 	if a != b {
 		t.Fatalf("same run hashed to %s and %s", a, b)
 	}
-	changed := append([]Time(nil), delays...)
+	changed := append([]vtime.Time(nil), delays...)
 	changed[4]++
 	if _, _, c := pingPong(t, changed); c == a {
 		t.Fatal("changing one delay did not change the hash")
@@ -139,7 +140,7 @@ func TestLoopStopsAtTimeLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var last Time
+	var last vtime.Time
 	res, err := s.Run(func(s *Sim, ev Event) error {
 		last = ev.Time
 		return s.Schedule(NewTimer(s.Now()+100, "n1", "tick", 1))
@@ -161,7 +162,7 @@ func TestLoopStopsAtTimeLimit(t *testing.T) {
 func TestLoopStopsOnHandlerError(t *testing.T) {
 	boom := errors.New("floret n1: invalid reply")
 	s := New(1000)
-	for _, at := range []Time{10, 20, 30} {
+	for _, at := range []vtime.Time{10, 20, 30} {
 		if err := s.Schedule(NewStart(at, "n1")); err != nil {
 			t.Fatal(err)
 		}

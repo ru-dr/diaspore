@@ -153,13 +153,21 @@ func TestMissingProtocol(t *testing.T) {
 	}
 }
 
+// signal is an event type protocol v1 does not have.
+type signal struct {
+	Type string `json:"type"`
+	Time int    `json:"time"`
+}
+
+func (signal) EventType() string { return "signal" }
+
 // TestUnknownEventMakesFloretExit: rule 9, seen from Diaspore's side.
 func TestUnknownEventMakesFloretExit(t *testing.T) {
 	p := start(t, "echo")
 	if _, err := p.SendInit(sampleInit()); err != nil {
 		t.Fatal(err)
 	}
-	_, err := p.Send(map[string]any{"type": "signal", "time": 5})
+	_, err := p.Send(signal{Type: "signal", Time: 5})
 	fe := floretError(t, err)
 	if fe.ExitCode != 2 || !strings.Contains(fe.Stderr, "unknown event type") {
 		t.Fatalf("want exit code 2 and a stderr line, got: %v", err)

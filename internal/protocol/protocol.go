@@ -50,6 +50,15 @@ type Timer struct {
 	ID   string     `json:"id"`
 }
 
+// Event is one event Diaspore sends a floret: an Init, a Message, or a Timer.
+type Event interface{ EventType() string }
+
+func (Init) EventType() string { return TypeInit }
+
+func (Message) EventType() string { return TypeMessage }
+
+func (Timer) EventType() string { return TypeTimer }
+
 // Done is the only reply a floret sends.
 type Done struct {
 	Type         string             `json:"type"`
@@ -93,7 +102,7 @@ func NewTimer(t vtime.Time, id string) Timer {
 }
 
 // DecodeEvent parses one event line, ignoring unknown fields, and returns *Init, *Message, or *Timer.
-func DecodeEvent(line []byte) (any, error) {
+func DecodeEvent(line []byte) (Event, error) {
 	var head struct {
 		Type string `json:"type"`
 	}
