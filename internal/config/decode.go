@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -92,7 +93,7 @@ func (d *decoder) config(root *yaml.Node) *Config {
 
 func (d *decoder) nodes(n *yaml.Node) Nodes {
 	var out Nodes
-	m := d.fields(n, "nodes", "count", "command")
+	m := d.fields(n, "nodes", "count", "command", "timeout")
 	if m == nil {
 		return out
 	}
@@ -105,7 +106,21 @@ func (d *decoder) nodes(n *yaml.Node) Nodes {
 	if v := d.need(m, n, "nodes", "command"); v != nil {
 		out.Command = d.command(v)
 	}
+	if v := m["timeout"]; v != nil {
+		out.Timeout = d.timeout(v, "nodes.timeout")
+	}
 	return out
+}
+
+// timeout reads a real-time limit such as 10s. It is real time, so unlike virtual durations it may be fractional.
+func (d *decoder) timeout(n *yaml.Node, path string) time.Duration {
+	if n.Kind == yaml.ScalarNode {
+		if v, err := time.ParseDuration(n.Value); err == nil && v > 0 && strings.TrimSpace(n.Value) == n.Value {
+			return v
+		}
+	}
+	d.errf(n, path, "%q is not a timeout; write a real-time duration above 0, like 10s or 500ms", n.Value)
+	return 0
 }
 
 // command accepts one string, the program, or a list: the program and then its arguments.

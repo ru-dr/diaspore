@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -49,8 +50,9 @@ type Config struct {
 
 // Nodes says how many florets to start and which program each one runs.
 type Nodes struct {
-	Count   int      `json:"count"`
-	Command []string `json:"command"` // program, then its arguments
+	Count   int           `json:"count"`
+	Command []string      `json:"command"`           // program, then its arguments
+	Timeout time.Duration `json:"timeout,omitempty"` // real-time watchdog limit per reply; zero means floret.DefaultTimeout (ADR 0010)
 }
 
 // Workload describes the seeded clients (CP16).

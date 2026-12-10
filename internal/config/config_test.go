@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func f64(v float64) *float64 { return &v }
@@ -85,7 +86,7 @@ func TestMinimalLoadsWithDefaults(t *testing.T) {
 // TestUnknownFieldsRejected is the build guide's second CP13 check, at every level of the file.
 func TestUnknownFieldsRejected(t *testing.T) {
 	wantErr(t, minimal+"seed: 4\n", "diaspore.yaml:7:1: seed: unknown field; the file takes version, nodes, workload, faults, checkers, or run")
-	wantErr(t, strings.Replace(minimal, "count: 3", "cuont: 3", 1), "diaspore.yaml:3:3: nodes.cuont: unknown field; nodes takes count or command")
+	wantErr(t, strings.Replace(minimal, "count: 3", "cuont: 3", 1), "diaspore.yaml:3:3: nodes.cuont: unknown field; nodes takes count, command, or timeout")
 	wantErr(t, minimal+"faults:\n  - fault: drop\n    amount: 5ms\n", "faults[0].amount: unknown field; faults[0] takes fault or chance")
 	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    chance: 0.5\n", "faults[0].chance: unknown field; faults[0] takes fault, every, or restart_after")
 }
@@ -236,4 +237,21 @@ func TestJSONRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(&back, c) {
 		t.Fatalf("round trip changed the config:\n%+v\n%+v", back, *c)
 	}
+}
+
+// TestTimeout: the watchdog limit ADR 0010 says diaspore.yaml can change.
+func TestTimeout(t *testing.T) {
+	c, err := Parse([]byte(strings.Replace(minimal, "  command: ./kvnode\n", "  command: ./kvnode\n  timeout: 2.5s\n", 1)), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Nodes.Timeout != 2500*time.Millisecond {
+		t.Fatalf("timeout = %v, want 2.5s", c.Nodes.Timeout)
+	}
+	m, _ := Parse([]byte(minimal), "x")
+	if m.Nodes.Timeout != 0 {
+		t.Fatalf("a missing timeout should stay 0 for the default, got %v", m.Nodes.Timeout)
+	}
+	wantErr(t, strings.Replace(minimal, "  command: ./kvnode\n", "  command: ./kvnode\n  timeout: 0s\n", 1), `nodes.timeout: "0s" is not a timeout`)
+	wantErr(t, strings.Replace(minimal, "  command: ./kvnode\n", "  command: ./kvnode\n  timeout: soon\n", 1), `nodes.timeout: "soon" is not a timeout`)
 }
