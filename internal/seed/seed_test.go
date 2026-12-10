@@ -2,7 +2,6 @@ package seed
 
 import "testing"
 
-// draw returns the first n numbers from the named stream.
 func draw(s *Source, name string, n int) []uint64 {
 	gen := s.Stream(name)
 	out := make([]uint64, n)

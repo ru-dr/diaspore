@@ -103,7 +103,6 @@ func (c *Capitulum) Names() []string {
 	return append([]string(nil), c.names...)
 }
 
-// Up reports whether a node is running.
 func (c *Capitulum) Up(name string) bool {
 	_, ok := c.up[name]
 	return ok
@@ -207,7 +206,6 @@ func (c *Capitulum) checkTarget(from, to string) error {
 	return nil
 }
 
-// known checks that name is a node of this run.
 func (c *Capitulum) known(name string) error {
 	for _, n := range c.names {
 		if n == name {

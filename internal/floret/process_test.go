@@ -59,7 +59,6 @@ func sampleInit() protocol.Init {
 	return protocol.NewInit("n1", []string{"n2", "n3"}, 918273, 0, nil)
 }
 
-// floretError checks that err is a *Error and returns it.
 func floretError(t *testing.T, err error) *Error {
 	t.Helper()
 	var fe *Error

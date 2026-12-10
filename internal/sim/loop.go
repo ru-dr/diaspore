@@ -15,7 +15,6 @@ var ErrNoKind = errors.New("event has no kind")
 // events, but it never reaches another floret directly.
 type Handler func(s *Sim, ev Event) error
 
-// StopReason says why a run ended.
 type StopReason int
 
 // Stop reasons. The zero StopReason is invalid.
@@ -26,7 +25,6 @@ const (
 	StopError
 )
 
-// String implements fmt.Stringer.
 func (r StopReason) String() string {
 	switch r {
 	case StopQueueEmpty:
@@ -40,7 +38,6 @@ func (r StopReason) String() string {
 	}
 }
 
-// Result describes how a run ended.
 type Result struct {
 	Reason StopReason
 	Time   Time // virtual time of the last handled event
@@ -59,7 +56,6 @@ func New(limit Time) *Sim {
 	return &Sim{clock: simClock(), queue: newQueue(), limit: limit}
 }
 
-// Now returns the current virtual time.
 func (s *Sim) Now() Time {
 	return s.clock.Now()
 }

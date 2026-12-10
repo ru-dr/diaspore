@@ -45,7 +45,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// logLine is one log line a floret put in a reply.
 type logLine struct {
 	Time sim.Time
 	Node string
@@ -177,7 +176,6 @@ func fakeRun(t *testing.T, n1 *fakeNode, cfg Config) (*Driver, *sim.Sim) {
 	return d, sim.New(1_000_000)
 }
 
-// schedule adds events to the run or fails the test.
 func schedule(t *testing.T, s *sim.Sim, evs ...sim.Event) {
 	t.Helper()
 	for _, ev := range evs {
@@ -258,14 +256,12 @@ func TestUnknownKindStopsRun(t *testing.T) {
 	}
 }
 
-// TestNewNeedsCapitulum: a driver without a capitulum is refused.
 func TestNewNeedsCapitulum(t *testing.T) {
 	if _, err := New(Config{}); err == nil {
 		t.Fatal("New without a capitulum should fail")
 	}
 }
 
-// traceLines parses a trace back into lines, failing the test if any line does not parse.
 func traceLines(t *testing.T, data []byte) []trace.Line {
 	t.Helper()
 	var out []trace.Line
@@ -292,7 +288,7 @@ func TestCrashAndRestartInTrace(t *testing.T) {
 		sim.NewMessage(5, "n1", "n2", `{}`),  // n1 sets timer t for 105
 		sim.NewCrash(50, "n1"),               // wipes the timer
 		sim.NewMessage(60, "n1", "n2", `{}`), // dropped: n1 is down
-		sim.NewStart(70, "n1"),               // restart
+		sim.NewStart(70, "n1"),
 	)
 	if _, err := s.Run(d.Handle); err != nil {
 		t.Fatal(err)

@@ -30,7 +30,6 @@ const tailLines = 20
 // DefaultTimeout is how long the watchdog waits for a reply, in real time (ADR 0010).
 const DefaultTimeout = 10 * time.Second
 
-// Config says how to start one floret.
 type Config struct {
 	Name    string        // node name, used in error messages
 	Command []string      // program and its arguments
@@ -180,7 +179,6 @@ func (p *Process) Send(event any) (*protocol.Done, error) {
 	return done, nil
 }
 
-// exchange writes one event line and reads one reply line.
 func (p *Process) exchange(line []byte) ([]byte, error) {
 	if _, err := p.in.Write(append(line, '\n')); err != nil {
 		return nil, p.exitError("receiving an event")
@@ -263,7 +261,6 @@ func (p *Process) Kill() error {
 	return err
 }
 
-// Exited reports whether the floret process has exited.
 func (p *Process) Exited() bool {
 	select {
 	case <-p.exited:
@@ -301,7 +298,6 @@ type tail struct {
 	partial []byte
 }
 
-// newTail returns a tail that keeps n lines.
 func newTail(n int) *tail {
 	return &tail{n: n}
 }
@@ -327,7 +323,6 @@ func (t *tail) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// add appends one line and drops the oldest past n.
 func (t *tail) add(line string) {
 	t.lines = append(t.lines, line)
 	if len(t.lines) > t.n {
