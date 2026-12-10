@@ -154,13 +154,13 @@ func TestBanner(t *testing.T) {
 // TestColorBanner: with color, each row of bars gets one 24-bit color and the text stays uncolored.
 func TestColorBanner(t *testing.T) {
 	out := banner(true)
-	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	lines := strings.Split(strings.Trim(out, "\n"), "\n")
 	for i, l := range lines {
-		if !strings.HasPrefix(l, "\x1b[38;2;") || strings.Count(l, "\x1b[0m") != 1 {
-			t.Fatalf("row %d is not one colored run: %q", i, l)
+		if !strings.HasPrefix(l, "  \x1b[38;2;") || strings.Count(l, "\x1b[38;2;") != 1 {
+			t.Fatalf("row %d is not one gradient run: %q", i, l)
 		}
 		if strings.Contains(l, "Diaspore") && strings.Index(l, "Diaspore") < strings.Index(l, "\x1b[0m") {
-			t.Fatal("the name must not be colored")
+			t.Fatal("the name must not take the gradient")
 		}
 	}
 }

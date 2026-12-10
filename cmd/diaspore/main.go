@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/ru-dr/diaspore/internal/protocol"
 )
 
-// version is set at release with -ldflags "-X main.version=..."; until v0.1.0 it is dev.
+// version is set at release with -ldflags "-X main.version=v0.1.0"; until then it is dev.
 var version = "dev"
 
 const usage = `usage: diaspore <command> [flags]
@@ -48,8 +51,8 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// banner sets the name, tagline, and version beside the seed, drawn from the real mark. With color it uses
-// the seed gradient on the bars only; the text stays in the terminal's own color (brand-guide.md, Terminal).
+// banner sets the name, tagline, and build facts beside the seed, drawn from the real mark. With color the
+// bars take the seed gradient and the text only gets bold and dim, never the gradient (brand-guide.md, Terminal).
 func banner(color bool) string {
 	rows, pos := markRows()
 	width := 0
@@ -60,37 +63,64 @@ func banner(color bool) string {
 	if lightBackground() {
 		stops = gradientLight
 	}
-	side := map[int]string{
-		9:  "Diaspore",
-		10: "Seeds for failures.",
-		12: "Deterministic simulation and failure",
-		13: "search for distributed systems.",
-		15: "version " + fullVersion(),
+	style := func(code, text string) string {
+		if !color {
+			return text
+		}
+		return "\x1b[" + code + "m" + text + "\x1b[0m"
 	}
+	field := func(label, value string) string {
+		return style("2", fmt.Sprintf("%-9s", label)) + value
+	}
+	rev, dirty := buildRevision()
+	commit := "unknown"
+	if rev != "" {
+		commit = rev
+		if dirty {
+			commit += style("2", " (modified)")
+		}
+	}
+	text := []string{
+		style("1", "Diaspore"),
+		style("2", "Seeds for failures."),
+		"",
+		"Deterministic simulation and failure",
+		"search for distributed systems.",
+		style("2", strings.Repeat("─", 36)),
+		field("version", version),
+		field("commit", commit),
+		field("protocol", fmt.Sprintf("v%d", protocol.Version)),
+		field("go", goVersion()+" "+runtime.GOOS+"/"+runtime.GOARCH),
+		field("source", "github.com/ru-dr/diaspore"),
+	}
+	// Center the text on the seed's head and stalk, rows 0 to 18, above the base.
+	first := (19-len(text))/2 + 1
+
 	var b strings.Builder
+	b.WriteString("\n")
 	for i, r := range rows {
+		b.WriteString("  ")
 		if color {
 			b.WriteString(colorize(r, gradientAt(stops, pos[i])))
 		} else {
 			b.WriteString(r)
 		}
-		if text, ok := side[i]; ok {
-			b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+4))
-			b.WriteString(text)
+		if j := i - first; j >= 0 && j < len(text) && text[j] != "" {
+			b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+5))
+			b.WriteString(text[j])
 		}
 		b.WriteString("\n")
 	}
+	b.WriteString("\n")
 	return b.String()
 }
 
-// fullVersion adds the commit a dev build came from, when Go recorded it.
-func fullVersion() string {
-	if version != "dev" {
-		return version
-	}
+// buildRevision returns the short commit a build came from and whether the tree had changes, when Go
+// recorded them (go build in a git checkout does; go run does not always).
+func buildRevision() (string, bool) {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
-		return version
+		return "", false
 	}
 	rev, dirty := "", false
 	for _, s := range info.Settings {
@@ -101,12 +131,14 @@ func fullVersion() string {
 			dirty = s.Value == "true"
 		}
 	}
-	if len(rev) < 7 {
-		return version
+	if len(rev) > 7 {
+		rev = rev[:7]
 	}
-	out := version + " (" + rev[:7]
-	if dirty {
-		out += ", modified"
-	}
-	return out + ")"
+	return rev, dirty
+}
+
+// goVersion drops a toolchain's experiment suffix, such as "-X:nodwarf5" on some Linux distributions.
+func goVersion() string {
+	v, _, _ := strings.Cut(runtime.Version(), "-X:")
+	return v
 }
