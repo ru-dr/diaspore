@@ -40,6 +40,10 @@ export function markCells({ dark = false } = {}): string {
 /** Swap the bars inside an SVG's mark group (the lockup's and banners' translate(493.72 …) group) for mosaic cells. */
 export function withMosaicMark(svg: string, opts?: { dark?: boolean }): string {
   return svg
-    .replace(/(<g transform="translate\(493[^"]*\)[^>]*>)[\s\S]*?(<\/g>)(?=\s*<\/g>)/, `$1${markCells(opts)}$2`)
+    // the first branch takes cells from an earlier run whole, so running it twice is safe
+    .replace(
+      /(<g transform="translate\(493[^"]*\)[^>]*>)(?:\s*<g shape-rendering="crispEdges">[\s\S]*?<\/g>|[\s\S]*?)(<\/g>)(?=\s*<\/g>)/,
+      `$1${markCells(opts)}$2`,
+    )
     .replace(/\s*<defs>[\s\S]*?<\/defs>/, "");
 }
