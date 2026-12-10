@@ -1,12 +1,56 @@
 package sim
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"testing"
+
+	"github.com/ru-dr/diaspore/internal/protocol"
+	"github.com/ru-dr/diaspore/internal/trace"
 )
 
+// pingPongHash is the trace hash of TestLoopPingPong's run. It changes only if the run or the trace format does.
+const pingPongHash = "22e126fad3ecadd3e2ec84da8f2adb5cc8e389959f4d8055a595ebb0e213fecc"
+
+// pingPong has two fake florets bounce a message once per delay, tracing every hop as a step.
+func pingPong(t *testing.T, delays []Time) (Result, []string, string) {
+	t.Helper()
+	s := New(1_000_000)
+	if err := s.Schedule(NewMessage(0, "n1", "n2", `{"op":"ping"}`)); err != nil {
+		t.Fatal(err)
+	}
+	tw := trace.New(io.Discard)
+
+	var got []string
+	hops := 0
+	res, err := s.Run(func(s *Sim, ev Event) error {
+		got = append(got, ev.Node)
+		event := protocol.NewMessage(s.Now(), ev.Message.From, json.RawMessage(ev.Message.Body))
+		reply := &protocol.Done{Type: protocol.TypeDone}
+		var next *Event
+		if hops < len(delays) {
+			n := NewMessage(s.Now()+delays[hops], ev.Message.From, ev.Node, `{"op":"ping"}`)
+			next = &n
+			reply.Send = []protocol.Send{{To: ev.Message.From, Body: json.RawMessage(`{"op":"ping"}`)}}
+			hops++
+		}
+		if err := tw.Step(len(got), s.Now(), ev.Node, event, reply); err != nil {
+			return err
+		}
+		if next == nil {
+			return nil
+		}
+		return s.Schedule(*next)
+	})
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	return res, got, tw.Sum()
+}
+
 // TestLoopPingPong has two fake florets bounce a message ten times.
-// The final time must equal the sum of the delays.
+// The final time must equal the sum of the delays, and the trace hash must not move (CP5).
 func TestLoopPingPong(t *testing.T) {
 	delays := []Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
 	var sum Time
@@ -14,24 +58,9 @@ func TestLoopPingPong(t *testing.T) {
 		sum += d
 	}
 
-	s := New(1_000_000)
-	if err := s.Schedule(NewMessage(0, "n1", "n2", `{"op":"ping"}`)); err != nil {
-		t.Fatal(err)
-	}
-
-	var got []string
-	hops := 0
-	res, err := s.Run(func(s *Sim, ev Event) error {
-		got = append(got, ev.Node)
-		if hops == len(delays) {
-			return nil
-		}
-		next := NewMessage(s.Now()+delays[hops], ev.Message.From, ev.Node, `{"op":"ping"}`)
-		hops++
-		return s.Schedule(next)
-	})
-	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+	res, got, hash := pingPong(t, delays)
+	if hash != pingPongHash {
+		t.Errorf("trace hash = %s, want %s", hash, pingPongHash)
 	}
 
 	want := []string{"n1", "n2", "n1", "n2", "n1", "n2", "n1", "n2", "n1", "n2", "n1"}
@@ -51,6 +80,21 @@ func TestLoopPingPong(t *testing.T) {
 	}
 	if res.Steps != len(want) {
 		t.Errorf("steps = %d, want %d", res.Steps, len(want))
+	}
+}
+
+// TestPingPongHash: the same run twice gives the same hash, and changing one delay changes it (CP5).
+func TestPingPongHash(t *testing.T) {
+	delays := []Time{3, 1, 4, 1, 5, 9, 2, 6, 5, 3}
+	_, _, a := pingPong(t, delays)
+	_, _, b := pingPong(t, delays)
+	if a != b {
+		t.Fatalf("same run hashed to %s and %s", a, b)
+	}
+	changed := append([]Time(nil), delays...)
+	changed[4]++
+	if _, _, c := pingPong(t, changed); c == a {
+		t.Fatal("changing one delay did not change the hash")
 	}
 }
 

@@ -1,0 +1,2 @@
+# Golden traces are compared byte for byte; keep them LF on every OS (ADR 0014).
+*.jsonl text eol=lf

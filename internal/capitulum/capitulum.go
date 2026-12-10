@@ -33,6 +33,9 @@ type Effects struct {
 	Timers []TimerSet      // timers to schedule, in listed order
 	Sends  []protocol.Send // messages for the simulated network, in listed order
 	Logs   []string        // lines for the trace
+
+	Event any            // the event the floret was sent: protocol.Init, Message, or Timer, for the trace (CP5)
+	Reply *protocol.Done // the reply it sent back, for the trace (CP5)
 }
 
 // Capitulum holds the nodes of one run, by name, in a fixed order.
@@ -125,7 +128,7 @@ func (c *Capitulum) Start(name string, t vtime.Time) (Effects, error) {
 		return Effects{}, err
 	}
 	c.up[name] = node
-	return c.apply(name, t, done)
+	return c.apply(name, t, init, done)
 }
 
 // Send hands one message or timer event to a running node at time now and applies its reply.
@@ -141,7 +144,7 @@ func (c *Capitulum) Send(name string, now vtime.Time, event any) (Effects, error
 	if err != nil {
 		return Effects{}, err
 	}
-	return c.apply(name, now, done)
+	return c.apply(name, now, event, done)
 }
 
 // Crash kills a running node at once. Its timers are cancelled and its stored state is kept (ADR 0010).
@@ -175,7 +178,7 @@ func (c *Capitulum) Close() error {
 }
 
 // apply checks a reply's sends, then merges store, cancels timers and sets timers, in PROTOCOL.md 5.2 order.
-func (c *Capitulum) apply(name string, now vtime.Time, d *protocol.Done) (Effects, error) {
+func (c *Capitulum) apply(name string, now vtime.Time, event any, d *protocol.Done) (Effects, error) {
 	// Check every target before changing any state, so a bad reply leaves nothing half applied.
 	for _, s := range d.Send {
 		if err := c.checkTarget(name, s.To); err != nil {
@@ -188,6 +191,8 @@ func (c *Capitulum) apply(name string, now vtime.Time, d *protocol.Done) (Effect
 		Timers: c.setTimers(name, now, d.SetTimers),
 		Sends:  append([]protocol.Send(nil), d.Send...),
 		Logs:   append([]string(nil), d.Log...),
+		Event:  event,
+		Reply:  d,
 	}, nil
 }
 

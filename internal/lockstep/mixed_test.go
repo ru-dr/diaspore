@@ -25,7 +25,7 @@ func nodeOrSkip(t *testing.T) string {
 }
 
 // runMixed runs a ring of four: n1 and n3 in Go, n2 and n4 in JavaScript (examples/ring-js).
-func runMixed(t *testing.T, node string) ([]logLine, sim.Result) {
+func runMixed(t *testing.T, node string) ([]logLine, sim.Result, string) {
 	t.Helper()
 	js := filepath.Join("..", "..", "examples", "ring-js", "ring.js")
 	return runCluster(t, []string{"n1", "n2", "n3", "n4"}, func(name string) []string {
@@ -38,7 +38,7 @@ func runMixed(t *testing.T, node string) ([]logLine, sim.Result) {
 
 // TestMixedLanguageRing is CP22: Go and JavaScript florets share one ring and the run lands where predicted.
 func TestMixedLanguageRing(t *testing.T) {
-	logs, res := runMixed(t, nodeOrSkip(t))
+	logs, res, _ := runMixed(t, nodeOrSkip(t))
 	if len(logs) != 9 {
 		t.Fatalf("want 9 hops, got %d: %+v", len(logs), logs)
 	}
@@ -59,10 +59,10 @@ func TestMixedLanguageRing(t *testing.T) {
 // TestMixedLanguageRingRepeats stands in for check-determinism (CP12): five runs of one seed give identical logs.
 func TestMixedLanguageRingRepeats(t *testing.T) {
 	node := nodeOrSkip(t)
-	firstLogs, firstRes := runMixed(t, node)
+	firstLogs, firstRes, firstHash := runMixed(t, node)
 	for i := 1; i < 5; i++ {
-		logs, res := runMixed(t, node)
-		if !reflect.DeepEqual(logs, firstLogs) || !reflect.DeepEqual(res, firstRes) {
+		logs, res, hash := runMixed(t, node)
+		if hash != firstHash || !reflect.DeepEqual(logs, firstLogs) || !reflect.DeepEqual(res, firstRes) {
 			t.Fatalf("run %d differed from run 1", i+1)
 		}
 	}
