@@ -87,7 +87,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 - [ ] **CP20** Parallel dandelion and scaling numbers
 - [ ] **CP21** Linearizability checker with Porcupine
-- [ ] **CP22** One tiny raw floret in a second language
+- [x] **CP22** One tiny raw floret in a second language: `examples/ring-js`, in a mixed Go and JavaScript ring in CI (the check-determinism test waits for CP12)
 - [ ] **CP23** Docs and release v0.1.0
 - [ ] **CP24** Dandelion across machines: a coordinator hands out seed ranges to workers, and
   survives a dead worker (formerly bonus B1)
