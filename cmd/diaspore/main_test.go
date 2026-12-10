@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -151,8 +152,8 @@ func TestBanner(t *testing.T) {
 	}
 }
 
-// TestColorBanner: with color, every row's bars take the gradient, the name is bold and colored,
-// and every label is colored.
+// TestColorBanner: with color, every row's bars take the gradient, and the text uses one solid color per
+// word, only on the name, "Seeds", "failures", and the version.
 func TestColorBanner(t *testing.T) {
 	out := banner(true)
 	for i, l := range strings.Split(strings.Trim(out, "\n"), "\n") {
@@ -160,15 +161,17 @@ func TestColorBanner(t *testing.T) {
 			t.Fatalf("row %d's bars are not colored: %q", i, l)
 		}
 	}
-	if !strings.Contains(out, "\x1b[1;38;2;") {
-		t.Fatal("the name should be bold and colored")
-	}
-	for _, label := range []string{"version", "commit", "protocol", "go", "source"} {
-		if !strings.Contains(out, "m"+fmt.Sprintf("%-9s", label)+"\x1b[0m") {
-			t.Fatalf("label %q is not colored", label)
+	for _, word := range []string{"Diaspore", "Seeds", "failures", version} {
+		if !regexp.MustCompile("\x1b\\[(1;)?38;2;\\d+;\\d+;\\d+m" + word + "\x1b\\[0m").MatchString(out) {
+			t.Fatalf("%q should be one solid color", word)
 		}
 	}
-	if strings.Count(out, "\x1b[0m") < strings.Count(out, "\x1b[38;2;")/8 {
-		t.Fatal("colored runs must be reset")
+	if strings.Contains(out, "38;2;") && regexp.MustCompile("38;2;[^m]*m.\x1b\\[").MatchString(out) {
+		t.Fatal("text must not be colored one letter at a time")
+	}
+	for _, plain := range []string{"Deterministic simulation and failure", "github.com/ru-dr/diaspore"} {
+		if !strings.Contains(out, plain) || strings.Contains(out, "m"+plain+"\x1b[0m") {
+			t.Fatalf("%q should stay in the terminal's color", plain)
+		}
 	}
 }

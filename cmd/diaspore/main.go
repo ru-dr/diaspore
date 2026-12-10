@@ -52,8 +52,8 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 }
 
 // banner sets the name, tagline, and build facts beside the seed, drawn from the real mark. With color the
-// bars take the seed gradient by row, the name and rule sweep the gradient left to right, the tagline is
-// amber, and each label takes the color of the seed row beside it (brand-guide.md, Terminal).
+// bars take the seed gradient by row, and only the words that matter get one solid seed color each:
+// the name and "Seeds" green, "failures" and "(modified)" coral, the version amber (brand-guide.md, Terminal).
 func banner(color bool) string {
 	rows, pos := markRows()
 	width := 0
@@ -70,48 +70,37 @@ func banner(color bool) string {
 		}
 		return "\x1b[" + code + "m" + text + "\x1b[0m"
 	}
-	// sweep colors text one rune at a time along the whole gradient, left to right.
-	sweep := func(text, attr string) string {
+	// paint gives one word one solid color from the seed gradient: 0 is the green head, 0.45 amber, 1 the coral base.
+	paint := func(text string, t float64, bold bool) string {
 		if !color {
 			return text
 		}
-		runes := []rune(text)
-		var sb strings.Builder
-		for i, r := range runes {
-			t := 0.0
-			if len(runes) > 1 {
-				t = float64(i) / float64(len(runes)-1)
-			}
-			c := gradientAt(stops, t)
-			fmt.Fprintf(&sb, "\x1b[%s38;2;%d;%d;%dm%c", attr, c[0], c[1], c[2], r)
+		c := gradientAt(stops, t)
+		attr := ""
+		if bold {
+			attr = "1;"
 		}
-		return sb.String() + "\x1b[0m"
-	}
-	tint := func(text string, t float64) string {
-		if !color {
-			return text
-		}
-		return colorize(text, gradientAt(stops, t))
+		return fmt.Sprintf("\x1b[%s38;2;%d;%d;%dm%s\x1b[0m", attr, c[0], c[1], c[2], text)
 	}
 	rev, dirty := buildRevision()
 	commit := "unknown"
 	if rev != "" {
 		commit = rev
 		if dirty {
-			commit += style("2", " (modified)")
+			commit += " " + paint("(modified)", 1, false)
 		}
 	}
 	type line struct {
 		label, value, raw string
 	}
 	lines := []line{
-		{raw: sweep("Diaspore", "1;")},
-		{raw: tint("Seeds for failures.", 0.45)},
+		{raw: paint("Diaspore", 0, true)},
+		{raw: paint("Seeds", 0, false) + " for " + paint("failures", 1, false) + "."},
 		{},
 		{raw: "Deterministic simulation and failure"},
 		{raw: "search for distributed systems."},
-		{raw: sweep(strings.Repeat("─", 36), "")},
-		{label: "version", value: version},
+		{raw: style("2", strings.Repeat("─", 36))},
+		{label: "version", value: paint(version, 0.45, false)},
 		{label: "commit", value: commit},
 		{label: "protocol", value: fmt.Sprintf("v%d", protocol.Version)},
 		{label: "go", value: goVersion() + " " + runtime.GOOS + "/" + runtime.GOARCH},
@@ -124,13 +113,16 @@ func banner(color bool) string {
 	b.WriteString("\n")
 	for i, r := range rows {
 		b.WriteString("  ")
-		b.WriteString(tint(r, pos[i]))
+		if color {
+			b.WriteString(colorize(r, gradientAt(stops, pos[i])))
+		} else {
+			b.WriteString(r)
+		}
 		if j := i - first; j >= 0 && j < len(lines) {
 			l := lines[j]
 			text := l.raw
 			if l.label != "" {
-				// A label takes the gradient color of the seed row beside it, so the block reads with the mark.
-				text = tint(fmt.Sprintf("%-9s", l.label), pos[i]) + l.value
+				text = style("2", fmt.Sprintf("%-9s", l.label)) + l.value
 			}
 			if text != "" {
 				b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+5))
