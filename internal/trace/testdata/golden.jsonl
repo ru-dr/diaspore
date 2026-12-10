@@ -1,0 +1,4 @@
+{"kind":"step","step":1,"time":0,"node":"n1","event":{"type":"init","protocol":1,"node":"n1","peers":["n2"],"rand_seed":7,"time":0,"stored":{"a":"2","z":"1"}},"reply":{"type":"done","protocol":1}}
+{"kind":"step","step":2,"time":1250,"node":"n1","event":{"type":"message","time":1250,"from":"c1","body":{"op":"put","key":"<a&b>"}},"reply":{"type":"done","send":[{"to":"n2","body":{"op":"replicate"}}],"store":{"applied":"9","gone":null,"term":"3"},"log":["put <a&b>"]}}
+{"kind":"step","step":3,"time":2000,"node":"n1","event":{"type":"timer","time":2000,"id":"election"},"reply":{"type":"done","set_timers":[{"id":"election","after":500}]}}
+{"kind":"crash","step":4,"time":2100,"node":"n1"}

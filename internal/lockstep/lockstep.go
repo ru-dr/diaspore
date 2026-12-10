@@ -9,6 +9,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/capitulum"
 	"github.com/ru-dr/diaspore/internal/protocol"
 	"github.com/ru-dr/diaspore/internal/sim"
+	"github.com/ru-dr/diaspore/internal/trace"
 )
 
 // Router decides when, and whether, one send arrives. The CP6 network will be a Router.
@@ -26,7 +27,8 @@ type Config struct {
 	Capitulum *capitulum.Capitulum
 	Route     Router                                       // nil means Fixed(0)
 	OnClient  func(s *sim.Sim, ev sim.Event) error         // messages addressed to clients; nil drops them
-	OnLog     func(now sim.Time, node string, line string) // log lines from replies, for the trace
+	OnLog     func(now sim.Time, node string, line string) // log lines from replies
+	Trace     *trace.Writer                                // one line per floret reply (CP5); nil writes no trace
 }
 
 // Stats counts what the driver did, for tests and the CP25 metrics.
@@ -101,12 +103,21 @@ func (d *Driver) Handle(s *sim.Sim, ev sim.Event) error {
 			// Crashing a node that is already down changes nothing.
 			return nil
 		}
+		if err == nil && d.cfg.Trace != nil {
+			err = d.cfg.Trace.Crash(d.Stats.Events, now, ev.Node)
+		}
 		d.Stats.Crashes++
 	default:
 		return fmt.Errorf("lockstep: event at %d for %q has unknown kind %v", ev.Time, ev.Node, ev.Kind)
 	}
 	if err != nil {
 		return err
+	}
+	// Only a floret reply makes a step line. A skipped timer sends nothing, so it has none (ADR 0014).
+	if d.cfg.Trace != nil && eff.Reply != nil {
+		if err := d.cfg.Trace.Step(d.Stats.Events, now, ev.Node, eff.Event, eff.Reply); err != nil {
+			return err
+		}
 	}
 	return d.schedule(s, ev.Node, eff)
 }

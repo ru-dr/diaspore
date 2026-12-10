@@ -1,9 +1,11 @@
 package lockstep
 
 import (
-	"crypto/sha256"
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/protocol"
 	"github.com/ru-dr/diaspore/internal/seed"
 	"github.com/ru-dr/diaspore/internal/sim"
+	"github.com/ru-dr/diaspore/internal/trace"
 )
 
 // ringBin is the raw ring floret built once in TestMain.
@@ -49,14 +52,15 @@ type logLine struct {
 	Line string
 }
 
-// runRing runs three real ring florets with master seed 4217 and returns every log line and the result.
-func runRing(t *testing.T) ([]logLine, sim.Result) {
+// runRing runs three real ring florets with master seed 4217 and returns every log line, the result, and the trace hash.
+func runRing(t *testing.T) ([]logLine, sim.Result, string) {
 	t.Helper()
 	return runCluster(t, []string{"n1", "n2", "n3"}, func(string) []string { return []string{ringBin} })
 }
 
-// runCluster runs real florets, each started with the command it is given, and returns every log line and the result.
-func runCluster(t *testing.T, names []string, command func(name string) []string) ([]logLine, sim.Result) {
+// runCluster runs real florets, each started with the command it is given, and returns every log line,
+// the result, and the trace hash.
+func runCluster(t *testing.T, names []string, command func(name string) []string) ([]logLine, sim.Result, string) {
 	t.Helper()
 	launch := func(name string) (capitulum.Node, error) {
 		return floret.Start(floret.Config{Name: name, Command: command(name)})
@@ -68,10 +72,12 @@ func runCluster(t *testing.T, names []string, command func(name string) []string
 	defer c.Close()
 
 	var logs []logLine
+	tw := trace.New(io.Discard)
 	d, err := New(Config{
 		Capitulum: c,
 		Route:     Fixed(100),
 		OnLog:     func(now sim.Time, node, line string) { logs = append(logs, logLine{now, node, line}) },
+		Trace:     tw,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,12 +92,12 @@ func runCluster(t *testing.T, names []string, command func(name string) []string
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	return logs, res
+	return logs, res, tw.Sum()
 }
 
 // TestRingThreeFlorets is the build guide's first CP9 test: three test florets pass a message around a ring.
 func TestRingThreeFlorets(t *testing.T) {
-	logs, res := runRing(t)
+	logs, res, _ := runRing(t)
 	if len(logs) != 9 {
 		t.Fatalf("want 9 hops, got %d: %+v", len(logs), logs)
 	}
@@ -109,17 +115,12 @@ func TestRingThreeFlorets(t *testing.T) {
 	}
 }
 
-// TestTwentyRunsSameHash stands in for the build guide's second CP9 test until the CP5 trace exists:
-// twenty runs of one seed hash their log lines to the same value.
+// TestTwentyRunsSameHash is the build guide's second CP9 test: twenty runs of one seed give one trace hash.
 func TestTwentyRunsSameHash(t *testing.T) {
-	hash := func() [32]byte {
-		logs, res := runRing(t)
-		return sha256.Sum256([]byte(fmt.Sprintf("%v|%+v", logs, res)))
-	}
-	first := hash()
+	_, _, first := runRing(t)
 	for i := 1; i < 20; i++ {
-		if got := hash(); got != first {
-			t.Fatalf("run %d hashed differently", i+1)
+		if _, _, got := runRing(t); got != first {
+			t.Fatalf("run %d hashed to %s, run 1 to %s", i+1, got, first)
 		}
 	}
 }
@@ -261,5 +262,73 @@ func TestUnknownKindStopsRun(t *testing.T) {
 func TestNewNeedsCapitulum(t *testing.T) {
 	if _, err := New(Config{}); err == nil {
 		t.Fatal("New without a capitulum should fail")
+	}
+}
+
+// traceLines parses a trace back into lines, failing the test if any line does not parse.
+func traceLines(t *testing.T, data []byte) []trace.Line {
+	t.Helper()
+	var out []trace.Line
+	for _, raw := range bytes.Split(bytes.TrimSuffix(data, []byte("\n")), []byte("\n")) {
+		var l trace.Line
+		if err := json.Unmarshal(raw, &l); err != nil {
+			t.Fatalf("trace line does not parse: %v\n%s", err, raw)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// TestCrashAndRestartInTrace is the build guide's last CP11 check: a crash and the restart after it show up in the trace.
+// A skipped timer and a message to a down node leave no step line, since no floret was sent anything.
+func TestCrashAndRestartInTrace(t *testing.T) {
+	var buf bytes.Buffer
+	n1 := &fakeNode{reply: func(any) *protocol.Done {
+		return &protocol.Done{Type: protocol.TypeDone, SetTimers: []protocol.SetTimer{{ID: "t", After: 100}}}
+	}}
+	d, s := fakeRun(t, n1, Config{Trace: trace.New(&buf)})
+	schedule(t, s,
+		sim.NewStart(0, "n1"),
+		sim.NewMessage(5, "n1", "n2", `{}`),  // n1 sets timer t for 105
+		sim.NewCrash(50, "n1"),               // wipes the timer
+		sim.NewMessage(60, "n1", "n2", `{}`), // dropped: n1 is down
+		sim.NewStart(70, "n1"),               // restart
+	)
+	if _, err := s.Run(d.Handle); err != nil {
+		t.Fatal(err)
+	}
+
+	type want struct {
+		kind  string
+		step  int
+		time  sim.Time
+		event string
+	}
+	wants := []want{
+		{trace.KindStep, 1, 0, protocol.TypeInit},
+		{trace.KindStep, 2, 5, protocol.TypeMessage},
+		{trace.KindCrash, 3, 50, ""},
+		{trace.KindStep, 5, 70, protocol.TypeInit},
+	}
+	lines := traceLines(t, buf.Bytes())
+	if len(lines) != len(wants) {
+		t.Fatalf("want %d lines, got %d:\n%s", len(wants), len(lines), buf.Bytes())
+	}
+	for i, w := range wants {
+		l := lines[i]
+		var head struct{ Type string }
+		if l.Event != nil {
+			raw, _ := json.Marshal(l.Event)
+			json.Unmarshal(raw, &head)
+		}
+		if l.Kind != w.kind || l.Step != w.step || l.Time != w.time || l.Node != "n1" || head.Type != w.event {
+			t.Errorf("line %d = %s %d %d %s %q, want %+v", i+1, l.Kind, l.Step, l.Time, l.Node, head.Type, w)
+		}
+		if (l.Reply == nil) != (w.kind == trace.KindCrash) {
+			t.Errorf("line %d: reply = %v, want one only on step lines", i+1, l.Reply)
+		}
+	}
+	if d.Stats.TimersSkipped != 1 || d.Stats.Dropped != 1 {
+		t.Fatalf("unexpected stats: %+v", d.Stats)
 	}
 }

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-11-23
+Accepted, 2026-12-10 (proposed 2026-11-23)
 
 ## Context
 
@@ -16,7 +16,7 @@ The trace is `trace.jsonl`, one JSON object per line. The loop writes one line p
 {"step":3,"time":1250,"node":"n1","event":{"type":"message","time":1250,"from":"c1","body":{"op":"put"}},"reply":{"type":"done","send":[{"to":"n2","body":{"op":"replicate"}}]}}
 ```
 
-Every line also has a `kind` field. For now it is always `step`. CP6 and CP14 add their own kinds, such as a dropped message, through the same writer, so a fault that leaves no step behind still shows up in the trace.
+Every line also has a `kind` field, written first. A floret reply is a `step`. A crash is a `crash` line with the step, time, and node, and no event or reply, since nothing was sent: `{"kind":"crash","step":4,"time":2100,"node":"n1"}`. A restart is the `step` for the `init` that follows. A timer that was cancelled before it fired sends nothing, so it has no line. CP6 and CP14 add their own kinds, such as a dropped message, through the same writer, so a fault that leaves no step behind still shows up in the trace.
 
 Nothing from the real world goes in: no wall-clock times, durations, process IDs, file paths, or stderr output. Those change between runs even when the run itself does not.
 
@@ -24,7 +24,7 @@ The bytes come from encoding/json on Diaspore's own structs. Struct fields alway
 
 The hash is taken while writing. The writer sends every byte to both the file and a crypto/sha256 hasher through io.MultiWriter, so the file is never read back. The hash is the SHA-256 of the whole file, written as 64 lowercase hex characters. Running `sha256sum trace.jsonl` gives the same value.
 
-The trace lives in internal/trace and imports only protocol and vtime. The loop in internal/sim imports trace. If protocol still imported sim, this would be an import cycle, so it depends on Time living in vtime.
+The trace lives in internal/trace and imports only protocol and vtime. The CP9 handler in internal/lockstep writes it, because that is where the event and the reply meet: the capitulum hands both back in `Effects`. internal/sim stays free of protocol types. If protocol still imported sim, this would be an import cycle, so it depends on Time living in vtime.
 
 A failed write stops the run with an error. A run with a broken trace cannot be trusted.
 
