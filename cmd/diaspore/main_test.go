@@ -151,16 +151,24 @@ func TestBanner(t *testing.T) {
 	}
 }
 
-// TestColorBanner: with color, each row of bars gets one 24-bit color and the text stays uncolored.
+// TestColorBanner: with color, every row's bars take the gradient, the name is bold and colored,
+// and every label is colored.
 func TestColorBanner(t *testing.T) {
 	out := banner(true)
-	lines := strings.Split(strings.Trim(out, "\n"), "\n")
-	for i, l := range lines {
-		if !strings.HasPrefix(l, "  \x1b[38;2;") || strings.Count(l, "\x1b[38;2;") != 1 {
-			t.Fatalf("row %d is not one gradient run: %q", i, l)
+	for i, l := range strings.Split(strings.Trim(out, "\n"), "\n") {
+		if !strings.HasPrefix(l, "  \x1b[38;2;") {
+			t.Fatalf("row %d's bars are not colored: %q", i, l)
 		}
-		if strings.Contains(l, "Diaspore") && strings.Index(l, "Diaspore") < strings.Index(l, "\x1b[0m") {
-			t.Fatal("the name must not take the gradient")
+	}
+	if !strings.Contains(out, "\x1b[1;38;2;") {
+		t.Fatal("the name should be bold and colored")
+	}
+	for _, label := range []string{"version", "commit", "protocol", "go", "source"} {
+		if !strings.Contains(out, "m"+fmt.Sprintf("%-9s", label)+"\x1b[0m") {
+			t.Fatalf("label %q is not colored", label)
 		}
+	}
+	if strings.Count(out, "\x1b[0m") < strings.Count(out, "\x1b[38;2;")/8 {
+		t.Fatal("colored runs must be reset")
 	}
 }

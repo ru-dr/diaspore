@@ -52,7 +52,8 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 }
 
 // banner sets the name, tagline, and build facts beside the seed, drawn from the real mark. With color the
-// bars take the seed gradient and the text only gets bold and dim, never the gradient (brand-guide.md, Terminal).
+// bars take the seed gradient by row, the name and rule sweep the gradient left to right, the tagline is
+// amber, and each label takes the color of the seed row beside it (brand-guide.md, Terminal).
 func banner(color bool) string {
 	rows, pos := markRows()
 	width := 0
@@ -69,8 +70,28 @@ func banner(color bool) string {
 		}
 		return "\x1b[" + code + "m" + text + "\x1b[0m"
 	}
-	field := func(label, value string) string {
-		return style("2", fmt.Sprintf("%-9s", label)) + value
+	// sweep colors text one rune at a time along the whole gradient, left to right.
+	sweep := func(text, attr string) string {
+		if !color {
+			return text
+		}
+		runes := []rune(text)
+		var sb strings.Builder
+		for i, r := range runes {
+			t := 0.0
+			if len(runes) > 1 {
+				t = float64(i) / float64(len(runes)-1)
+			}
+			c := gradientAt(stops, t)
+			fmt.Fprintf(&sb, "\x1b[%s38;2;%d;%d;%dm%c", attr, c[0], c[1], c[2], r)
+		}
+		return sb.String() + "\x1b[0m"
+	}
+	tint := func(text string, t float64) string {
+		if !color {
+			return text
+		}
+		return colorize(text, gradientAt(stops, t))
 	}
 	rev, dirty := buildRevision()
 	commit := "unknown"
@@ -80,34 +101,41 @@ func banner(color bool) string {
 			commit += style("2", " (modified)")
 		}
 	}
-	text := []string{
-		style("1", "Diaspore"),
-		style("2", "Seeds for failures."),
-		"",
-		"Deterministic simulation and failure",
-		"search for distributed systems.",
-		style("2", strings.Repeat("─", 36)),
-		field("version", version),
-		field("commit", commit),
-		field("protocol", fmt.Sprintf("v%d", protocol.Version)),
-		field("go", goVersion()+" "+runtime.GOOS+"/"+runtime.GOARCH),
-		field("source", "github.com/ru-dr/diaspore"),
+	type line struct {
+		label, value, raw string
+	}
+	lines := []line{
+		{raw: sweep("Diaspore", "1;")},
+		{raw: tint("Seeds for failures.", 0.45)},
+		{},
+		{raw: "Deterministic simulation and failure"},
+		{raw: "search for distributed systems."},
+		{raw: sweep(strings.Repeat("─", 36), "")},
+		{label: "version", value: version},
+		{label: "commit", value: commit},
+		{label: "protocol", value: fmt.Sprintf("v%d", protocol.Version)},
+		{label: "go", value: goVersion() + " " + runtime.GOOS + "/" + runtime.GOARCH},
+		{label: "source", value: "github.com/ru-dr/diaspore"},
 	}
 	// Center the text on the seed's head and stalk, rows 0 to 18, above the base.
-	first := (19-len(text))/2 + 1
+	first := (19-len(lines))/2 + 1
 
 	var b strings.Builder
 	b.WriteString("\n")
 	for i, r := range rows {
 		b.WriteString("  ")
-		if color {
-			b.WriteString(colorize(r, gradientAt(stops, pos[i])))
-		} else {
-			b.WriteString(r)
-		}
-		if j := i - first; j >= 0 && j < len(text) && text[j] != "" {
-			b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+5))
-			b.WriteString(text[j])
+		b.WriteString(tint(r, pos[i]))
+		if j := i - first; j >= 0 && j < len(lines) {
+			l := lines[j]
+			text := l.raw
+			if l.label != "" {
+				// A label takes the gradient color of the seed row beside it, so the block reads with the mark.
+				text = tint(fmt.Sprintf("%-9s", l.label), pos[i]) + l.value
+			}
+			if text != "" {
+				b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+5))
+				b.WriteString(text)
+			}
 		}
 		b.WriteString("\n")
 	}

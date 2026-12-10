@@ -169,9 +169,12 @@ print only the name.
 
 In a terminal that allows color, each row takes the seed gradient color at that row's height, in
 24-bit color: the brighter dark-ground set by default, or the light set when `COLORFGBG` reports a
-light background. The text beside it, the name, tagline, and build facts (version, commit, protocol, Go and platform,
-source), stays in the terminal's own color, never the gradient: the name is bold and the tagline,
-rule, and labels are dim. When the output is not a terminal, `NO_COLOR` is set, or `TERM=dumb`, the same blocks
+light background. The text beside it is colored from the same gradient: the name is bold and sweeps the gradient
+left to right, the tagline is amber, the rule under the description sweeps the gradient, and each
+label (version, commit, protocol, go, source) takes the color of the seed row beside it. Values and
+the description stay in the terminal's own color. The name here is terminal text, not the outlined
+wordmark, so the rule that the wordmark is never filled with the gradient does not apply to it.
+When the output is not a terminal, `NO_COLOR` is set, or `TERM=dumb`, the same blocks
 print with no color.
 
 [`assets/seed.txt`](assets/seed.txt) is an older plain-character drawing of the seed (`━` bars and
