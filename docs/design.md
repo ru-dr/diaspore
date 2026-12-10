@@ -276,7 +276,7 @@ diaspore/
 │   ├── kv/
 │   │   ├── main.go                  CP17
 │   │   └── diaspore.yaml            CP17
-│   └── second-floret/               CP22
+│   └── ring-js/                     CP22, JavaScript (ADR 0016)
 ├── docs/
 │   ├── build-guide.tex
 │   ├── build-guide.pdf
@@ -295,7 +295,6 @@ Notes:
 - `internal/` keeps the core private. Other projects cannot import it.
 - `testdata/` holds the small test florets. Go tooling skips it when building.
 - `examples/kv` imports nothing from `internal/`, so it proves the raw protocol works on its own.
-- `second-floret/` gets renamed once its language is locked.
 - The types and functions inside each file are designed during the checkpoints.
 - Where the coordinator and worker start from the command line is decided in CP24.
 
@@ -313,6 +312,7 @@ Notes:
 | Lockstep, one event at a time | The only way to keep runs exact across separate processes |
 | A simulated network, not real TCP | Full control. Real TCP timing can never be replayed. |
 | MIT license | Simple and permissive |
+| The second floret is JavaScript (ADR 0016) | Node is on every CI runner, and the E4 experiment already measured a JavaScript floret |
 | Every must-have ships. Only CP24 has a smaller fallback | The gates in the plan only drop bonus items, except that Gate 2 can shrink CP24 and keep dead-worker recovery |
 | Dandelion across machines is a must-have (CP24) | One machine only shows scaling up. Scaling out is the part of Diaspore that is itself a distributed system. |
 
@@ -324,7 +324,6 @@ Lock these before the build reaches them:
 
 | Choice | Options | Needed by |
 |---|---|---|
-| Language of the second floret | Python or JavaScript | CP22 |
 | How workers talk to the coordinator | `net/http` or `net/rpc` | CP24 design |
 | Where workers run | Laptops, cloud instances, or containers. Only separate machines count as scaling out. | CP24 design |
 | How people install Diaspore | `go install`, release binaries, or both | CP23 |

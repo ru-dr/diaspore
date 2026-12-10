@@ -19,3 +19,8 @@ jobs:
         with:
           go-version-file: "go.mod"
       - run: go test ./...
+      # CP22: Go and JavaScript florets in one ring, using the Node already on every GitHub runner.
+      - name: Mixed-language cluster
+        run: |
+          node --version
+          go test -run TestMixedLanguage -v ./internal/lockstep/

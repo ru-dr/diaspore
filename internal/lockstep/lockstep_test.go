@@ -52,10 +52,16 @@ type logLine struct {
 // runRing runs three real ring florets with master seed 4217 and returns every log line and the result.
 func runRing(t *testing.T) ([]logLine, sim.Result) {
 	t.Helper()
+	return runCluster(t, []string{"n1", "n2", "n3"}, func(string) []string { return []string{ringBin} })
+}
+
+// runCluster runs real florets, each started with the command it is given, and returns every log line and the result.
+func runCluster(t *testing.T, names []string, command func(name string) []string) ([]logLine, sim.Result) {
+	t.Helper()
 	launch := func(name string) (capitulum.Node, error) {
-		return floret.Start(floret.Config{Name: name, Command: []string{ringBin}})
+		return floret.Start(floret.Config{Name: name, Command: command(name)})
 	}
-	c, err := capitulum.New([]string{"n1", "n2", "n3"}, launch, seed.NewSource(4217))
+	c, err := capitulum.New(names, launch, seed.NewSource(4217))
 	if err != nil {
 		t.Fatal(err)
 	}
