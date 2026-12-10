@@ -67,10 +67,10 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 ### Phase 2: Real processes and the protocol
 
 - [x] **CP7** Protocol spec v1: `PROTOCOL.md` and JSON Schema files
-- [ ] **CP8** Talking to one process: start a floret, send `init`, read the reply
-- [ ] **CP9** Lockstep driver: one event, one reply, repeat, with a hang watchdog
-- [ ] **CP10** Timers: florets can set and cancel timers
-- [ ] **CP11** Storage, crash, and restart: stored state survives a crash
+- [x] **CP8** Talking to one process: start a floret, send `init`, read the reply
+- [x] **CP9** Lockstep driver: one event, one reply, repeat, with a hang watchdog (the "twenty runs, one hash" test uses a stand-in hash until CP5)
+- [x] **CP10** Timers: florets can set and cancel timers
+- [x] **CP11** Storage, crash, and restart: stored state survives a crash (the trace test waits for CP5)
 - [ ] **CP12** `check-determinism`: run one seed twice and compare
 
 ### Phase 3: The first real bug
