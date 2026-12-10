@@ -16,7 +16,7 @@ The trace is `trace.jsonl`, one JSON object per line. The loop writes one line p
 {"step":3,"time":1250,"node":"n1","event":{"type":"message","time":1250,"from":"c1","body":{"op":"put"}},"reply":{"type":"done","send":[{"to":"n2","body":{"op":"replicate"}}]}}
 ```
 
-Every line also has a `kind` field, written first. A floret reply is a `step`. A crash is a `crash` line with the step, time, and node, and no event or reply, since nothing was sent: `{"kind":"crash","step":4,"time":2100,"node":"n1"}`. A restart is the `step` for the `init` that follows. A timer that was cancelled before it fired sends nothing, so it has no line. CP6 and CP14 add their own kinds, such as a dropped message, through the same writer, so a fault that leaves no step behind still shows up in the trace.
+Every line also has a `kind` field, written first. A floret reply is a `step`. A crash is a `crash` line with the step, time, and node, and no event or reply, since nothing was sent: `{"kind":"crash","step":4,"time":2100,"node":"n1"}`. A restart is the `step` for the `init` that follows. A timer that was cancelled before it fired sends nothing, so it has no line. CP6 and CP14 added `delay`, `drop`, `duplicate`, and `lost` lines through the same writer (ADR 0018), so a fault that leaves no step behind still shows up in the trace. Their extra fields, `from`, `rule`, `arrive`, and `body`, are left out of step and crash lines, so those bytes did not change.
 
 Nothing from the real world goes in: no wall-clock times, durations, process IDs, file paths, or stderr output. Those change between runs even when the run itself does not.
 
