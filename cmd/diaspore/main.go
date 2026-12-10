@@ -2,15 +2,29 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
+	"strings"
+	"unicode/utf8"
 )
+
+// seedArt is docs/assets/seed.txt, the mark in terminal characters (brand-guide.md, Terminal).
+// A test keeps the two copies identical.
+//
+//go:embed seed.txt
+var seedArt string
+
+// version is set at release with -ldflags "-X main.version=..."; until v0.1.0 it is dev.
+var version = "dev"
 
 const usage = `usage: diaspore <command> [flags]
 
 commands:
-  run    run one seed of a config and write its trace
+  run       run one seed of a config and write its trace
+  version   print the version
 
 Run "diaspore <command> -h" for a command's flags.
 `
@@ -22,17 +36,75 @@ func main() {
 // dispatch runs one command and returns the exit code: 0 for success, 1 for a failed run, 2 for bad usage.
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
-		return 2
+		// The first-run screen: the seed, then how to use it.
+		fmt.Fprint(stdout, banner()+"\n"+usage)
+		return 0
 	}
 	switch args[0] {
 	case "run":
 		return runCmd(args[1:], stdout, stderr)
+	case "version", "-version", "--version":
+		fmt.Fprint(stdout, banner())
+		return 0
 	case "-h", "-help", "--help", "help":
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(stdout, "Diaspore: seeds for failures.\n\n"+usage)
 		return 0
 	default:
 		fmt.Fprintf(stderr, "diaspore: unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
+}
+
+// banner sets the name, tagline, and version beside the seed, plain text with no color (brand-guide.md).
+func banner() string {
+	rows := strings.Split(strings.TrimRight(seedArt, "\n"), "\n")
+	width := 0
+	for _, r := range rows {
+		width = max(width, utf8.RuneCountInString(r))
+	}
+	side := map[int]string{
+		9:  "Diaspore",
+		10: "Seeds for failures.",
+		12: "Deterministic simulation and failure",
+		13: "search for distributed systems.",
+		15: "version " + fullVersion(),
+	}
+	var b strings.Builder
+	for i, r := range rows {
+		b.WriteString(r)
+		if text, ok := side[i]; ok {
+			b.WriteString(strings.Repeat(" ", width-utf8.RuneCountInString(r)+4))
+			b.WriteString(text)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// fullVersion adds the commit a dev build came from, when Go recorded it.
+func fullVersion() string {
+	if version != "dev" {
+		return version
+	}
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return version
+	}
+	rev, dirty := "", false
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			rev = s.Value
+		case "vcs.modified":
+			dirty = s.Value == "true"
+		}
+	}
+	if len(rev) < 7 {
+		return version
+	}
+	out := version + " (" + rev[:7]
+	if dirty {
+		out += ", modified"
+	}
+	return out + ")"
 }
