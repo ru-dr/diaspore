@@ -1,0 +1,3 @@
+lang,nodes,hops,repeat,events,wall_s,events_per_sec,msg_mean_us,msg_p50_us,msg_p95_us,msg_p99_us,start_mean_ms,dropped
+go,32,640000,1,640033,10.612,60311,15.76,14.88,23.12,34.50,14.21,0
+node,32,640000,1,640033,14.711,43506,21.87,21.00,27.79,44.96,19.79,0
