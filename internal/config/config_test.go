@@ -85,9 +85,9 @@ func TestMinimalLoadsWithDefaults(t *testing.T) {
 
 // TestUnknownFieldsRejected is the build guide's second CP13 check, at every level of the file.
 func TestUnknownFieldsRejected(t *testing.T) {
-	wantErr(t, minimal+"seed: 4\n", "diaspore.yaml:7:1: seed: unknown field; the file takes version, nodes, workload, faults, checkers, or run")
+	wantErr(t, minimal+"seed: 4\n", "diaspore.yaml:7:1: seed: unknown field; the file takes version, nodes, network, workload, faults, checkers, or run")
 	wantErr(t, strings.Replace(minimal, "count: 3", "cuont: 3", 1), "diaspore.yaml:3:3: nodes.cuont: unknown field; nodes takes count, command, or timeout")
-	wantErr(t, minimal+"faults:\n  - fault: drop\n    amount: 5ms\n", "faults[0].amount: unknown field; faults[0] takes fault or chance")
+	wantErr(t, minimal+"faults:\n  - fault: drop\n    amount: 5ms\n", "faults[0].amount: unknown field; faults[0] takes fault, chance, from, or to")
 	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    chance: 0.5\n", "faults[0].chance: unknown field; faults[0] takes fault, every, or restart_after")
 }
 
@@ -254,4 +254,36 @@ func TestTimeout(t *testing.T) {
 	}
 	wantErr(t, strings.Replace(minimal, "  command: ./kvnode\n", "  command: ./kvnode\n  timeout: 0s\n", 1), `nodes.timeout: "0s" is not a timeout`)
 	wantErr(t, strings.Replace(minimal, "  command: ./kvnode\n", "  command: ./kvnode\n  timeout: soon\n", 1), `nodes.timeout: "soon" is not a timeout`)
+}
+
+// TestNetworkAndMatching: the base delay (CP6) and which messages a fault rule matches (CP14).
+func TestNetworkAndMatching(t *testing.T) {
+	src := minimal + `network:
+  delay: 1ms-5ms
+faults:
+  - fault: drop
+    chance: 1
+    from: n1
+    to: [n2, n3]
+`
+	c, err := Parse([]byte(src), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Network.Delay != (Range{1_000, 5_000}) {
+		t.Fatalf("network.delay = %v", c.Network.Delay)
+	}
+	f := c.Faults[0]
+	if !reflect.DeepEqual(f.From, []string{"n1"}) || !reflect.DeepEqual(f.To, []string{"n2", "n3"}) {
+		t.Fatalf("from/to = %v %v", f.From, f.To)
+	}
+	m, _ := Parse([]byte(minimal), "x")
+	if m.Network.Delay != (Range{}) {
+		t.Fatalf("a missing network.delay should be 0s, got %v", m.Network.Delay)
+	}
+	wantErr(t, minimal+"faults:\n  - fault: drop\n    chance: 1\n    to: n4\n", `faults[0].to: "n4" is not a node; nodes are n1 to n3`)
+	wantErr(t, minimal+"faults:\n  - fault: drop\n    chance: 1\n    from: []\n", "faults[0].from: is empty; leave it out to match any node")
+	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    to: n1\n", "faults[0].to: unknown field")
+	wantErr(t, minimal+"network:\n  delay: fast\n", `network.delay: "fast" is not a duration`)
+	wantErr(t, minimal+"network:\n  latency: 5ms\n", "network.latency: unknown field; network takes delay")
 }

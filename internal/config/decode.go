@@ -11,8 +11,9 @@ import (
 
 // decoder walks the YAML tree by hand, so every error can name the line, the field, and what is allowed.
 type decoder struct {
-	file string
-	errs []error
+	file  string
+	errs  []error
+	count int // nodes.count once read, so fault rules can check node names
 }
 
 func (d *decoder) errf(n *yaml.Node, path, format string, args ...any) {
@@ -60,7 +61,7 @@ func (d *decoder) need(m map[string]*yaml.Node, parent *yaml.Node, path, key str
 
 func (d *decoder) config(root *yaml.Node) *Config {
 	c := &Config{}
-	m := d.fields(root, "", "version", "nodes", "workload", "faults", "checkers", "run")
+	m := d.fields(root, "", "version", "nodes", "network", "workload", "faults", "checkers", "run")
 	if m == nil {
 		return c
 	}
@@ -72,6 +73,10 @@ func (d *decoder) config(root *yaml.Node) *Config {
 	}
 	if v := d.need(m, root, "", "nodes"); v != nil {
 		c.Nodes = d.nodes(v)
+		d.count = c.Nodes.Count
+	}
+	if v := m["network"]; v != nil {
+		c.Network = d.network(v)
 	}
 	if v := m["workload"]; v != nil {
 		c.Workload = d.workload(v)
@@ -89,6 +94,20 @@ func (d *decoder) config(root *yaml.Node) *Config {
 		c.Run = d.run(v)
 	}
 	return c
+}
+
+func (d *decoder) network(n *yaml.Node) Network {
+	var out Network
+	m := d.fields(n, "network", "delay")
+	if m == nil {
+		return out
+	}
+	if v := m["delay"]; v != nil {
+		if r := d.rangeOf(v, "network.delay", false); r != nil {
+			out.Delay = *r
+		}
+	}
+	return out
 }
 
 func (d *decoder) nodes(n *yaml.Node) Nodes {
@@ -172,9 +191,9 @@ func (d *decoder) workload(n *yaml.Node) *Workload {
 
 // faultFields lists the fields each fault kind takes, besides fault itself.
 var faultFields = map[string][]string{
-	FaultDelay:     {"amount", "chance"},
-	FaultDrop:      {"chance"},
-	FaultDuplicate: {"chance"},
+	FaultDelay:     {"amount", "chance", "from", "to"},
+	FaultDrop:      {"chance", "from", "to"},
+	FaultDuplicate: {"chance", "from", "to"},
 	FaultCrash:     {"every", "restart_after"},
 }
 
@@ -239,6 +258,15 @@ func (d *decoder) faults(n *yaml.Node) []Fault {
 			if v := d.need(m, item, path, "chance"); v != nil {
 				f.Chance = d.chance(v, path+".chance")
 			}
+		}
+		switch kind {
+		case FaultDelay, FaultDrop, FaultDuplicate:
+			if v := m["from"]; v != nil {
+				f.From = d.nodeNames(v, path+".from")
+			}
+			if v := m["to"]; v != nil {
+				f.To = d.nodeNames(v, path+".to")
+			}
 		case FaultCrash:
 			if v := d.need(m, item, path, "every"); v != nil {
 				f.Every = d.rangeOf(v, path+".every", true)
@@ -250,6 +278,45 @@ func (d *decoder) faults(n *yaml.Node) []Fault {
 		out = append(out, f)
 	}
 	return out
+}
+
+// nodeNames reads one node name or a list of them, each one of n1 to nN.
+func (d *decoder) nodeNames(n *yaml.Node, path string) []string {
+	items := []*yaml.Node{n}
+	if n.Kind == yaml.SequenceNode {
+		items = n.Content
+	}
+	if len(items) == 0 {
+		d.errf(n, path, "is empty; leave it out to match any node")
+		return nil
+	}
+	var out []string
+	for i, item := range items {
+		item = deref(item)
+		p := path
+		if n.Kind == yaml.SequenceNode {
+			p = fmt.Sprintf("%s[%d]", path, i)
+		}
+		name := d.str(item, p)
+		if name == "" {
+			continue
+		}
+		if d.count > 0 && !validNode(name, d.count) {
+			d.errf(item, p, "%q is not a node; nodes are n1 to n%d", name, d.count)
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
+func validNode(name string, count int) bool {
+	for i := 1; i <= count; i++ {
+		if name == fmt.Sprintf("n%d", i) {
+			return true
+		}
+	}
+	return false
 }
 
 var checkerNames = []string{CheckAckedWrites, CheckLinearizability}

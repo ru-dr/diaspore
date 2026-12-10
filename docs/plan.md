@@ -62,7 +62,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP3** One seed, many streams: every random choice comes from one seed
 - [x] **CP4** The loop: take the next event, run its handler, repeat
 - [x] **CP5** Trace and hash: every run gets a fingerprint
-- [ ] **CP6** Simulated network: messages travel through Diaspore with seeded delay
+- [x] **CP6** Simulated network: messages travel through Diaspore with seeded delay
 
 ### Phase 2: Real processes and the protocol
 
@@ -75,8 +75,8 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 ### Phase 3: The first real bug
 
-- [ ] **CP13** Config file: `diaspore.yaml` describes a whole run
-- [ ] **CP14** Faults: delay, drop, and duplicate
+- [x] **CP13** Config file: `diaspore.yaml` describes a whole run
+- [x] **CP14** Faults: delay, drop, and duplicate
 - [ ] **CP15** Crash schedule and partitions
 - [ ] **CP16** Workload and history: seeded clients, and a record of what happened
 - [ ] **CP17** Example key-value floret with a planted bug

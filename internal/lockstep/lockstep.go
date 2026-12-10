@@ -13,13 +13,14 @@ import (
 	"github.com/ru-dr/diaspore/internal/vtime"
 )
 
-// Router decides when, and whether, one send arrives. The CP6 network will be a Router.
-type Router func(now vtime.Time, from string, s protocol.Send) []sim.Event
+// Router decides when, and whether, one send arrives, and reports any fault it applied as trace lines
+// without Step. network.Network.Route is the real one (CP6).
+type Router func(now vtime.Time, from string, s protocol.Send) ([]sim.Event, []trace.Line)
 
-// Fixed delivers every send exactly delay microseconds later. It stands in until the CP6 network exists.
+// Fixed delivers every send exactly delay microseconds later, with no faults. Tests use it.
 func Fixed(delay vtime.Time) Router {
-	return func(now vtime.Time, from string, s protocol.Send) []sim.Event {
-		return []sim.Event{sim.NewMessage(now+delay, s.To, from, string(s.Body))}
+	return func(now vtime.Time, from string, s protocol.Send) ([]sim.Event, []trace.Line) {
+		return []sim.Event{sim.NewMessage(now+delay, s.To, from, string(s.Body))}, nil
 	}
 }
 
@@ -85,7 +86,7 @@ func (d *Driver) Handle(s *sim.Sim, ev sim.Event) error {
 		if errors.Is(err, capitulum.ErrDown) {
 			// A message to a crashed node is lost, like one sent to a dead machine.
 			d.Stats.Dropped++
-			return nil
+			return d.trace(trace.Line{Kind: trace.KindLost, Time: now, Node: ev.Node, From: ev.Message.From, Body: json.RawMessage(ev.Message.Body)})
 		}
 		d.Stats.Messages++
 	case sim.EventTimer:
@@ -129,7 +130,13 @@ func (d *Driver) schedule(s *sim.Sim, node string, eff capitulum.Effects) error 
 		}
 	}
 	for _, send := range eff.Sends {
-		for _, e := range d.cfg.Route(s.Now(), node, send) {
+		events, faults := d.cfg.Route(s.Now(), node, send)
+		for _, l := range faults {
+			if err := d.trace(l); err != nil {
+				return err
+			}
+		}
+		for _, e := range events {
 			if err := s.Schedule(e); err != nil {
 				return err
 			}
@@ -150,4 +157,13 @@ func (d *Driver) client(s *sim.Sim, ev sim.Event) error {
 		return nil
 	}
 	return d.cfg.OnClient(s, ev)
+}
+
+// trace writes one line for the current step, if there is a trace.
+func (d *Driver) trace(l trace.Line) error {
+	if d.cfg.Trace == nil {
+		return nil
+	}
+	l.Step = d.Stats.Events
+	return d.cfg.Trace.Write(l)
 }

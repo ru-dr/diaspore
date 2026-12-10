@@ -277,7 +277,7 @@ func traceLines(t *testing.T, data []byte) []trace.Line {
 }
 
 // TestCrashAndRestartInTrace is the build guide's last CP11 check: a crash and the restart after it show up in the trace.
-// A skipped timer and a message to a down node leave no step line, since no floret was sent anything.
+// A message to a down node is a lost line; a skipped timer leaves no line, since nothing was sent.
 func TestCrashAndRestartInTrace(t *testing.T) {
 	var buf bytes.Buffer
 	n1 := &fakeNode{reply: func(protocol.Event) *protocol.Done {
@@ -305,6 +305,7 @@ func TestCrashAndRestartInTrace(t *testing.T) {
 		{trace.KindStep, 1, 0, protocol.TypeInit},
 		{trace.KindStep, 2, 5, protocol.TypeMessage},
 		{trace.KindCrash, 3, 50, ""},
+		{trace.KindLost, 4, 60, ""},
 		{trace.KindStep, 5, 70, protocol.TypeInit},
 	}
 	lines := traceLines(t, buf.Bytes())
@@ -321,7 +322,7 @@ func TestCrashAndRestartInTrace(t *testing.T) {
 		if l.Kind != w.kind || l.Step != w.step || l.Time != w.time || l.Node != "n1" || head.Type != w.event {
 			t.Errorf("line %d = %s %d %d %s %q, want %+v", i+1, l.Kind, l.Step, l.Time, l.Node, head.Type, w)
 		}
-		if (l.Reply == nil) != (w.kind == trace.KindCrash) {
+		if (l.Reply == nil) != (w.kind != trace.KindStep) {
 			t.Errorf("line %d: reply = %v, want one only on step lines", i+1, l.Reply)
 		}
 	}

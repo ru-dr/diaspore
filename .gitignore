@@ -12,6 +12,9 @@ bin/
 *.tfstate.*
 *.tfvars
 
+# Run outputs (diaspore run writes runs/seed-<n>/)
+/runs/
+
 # Local
 .env
 .DS_Store
