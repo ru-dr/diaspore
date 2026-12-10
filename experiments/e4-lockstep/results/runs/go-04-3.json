@@ -1,0 +1,42 @@
+{
+  "events": 20005,
+  "wall_seconds": 0.278814542,
+  "events_per_sec": 71750.20304357009,
+  "sim_time_us": 2000001,
+  "by_kind": {
+    "message": {
+      "count": 20000,
+      "mean_us": 13.359053150000001,
+      "p50_us": 12.708,
+      "p95_us": 17.666,
+      "p99_us": 21.875,
+      "max_us": 203.417
+    },
+    "start": {
+      "count": 4,
+      "mean_us": 2311.9485,
+      "p50_us": 2214.834,
+      "p95_us": 2224.334,
+      "p99_us": 2224.334,
+      "max_us": 2696.584
+    },
+    "timer": {
+      "count": 1,
+      "mean_us": 162.792,
+      "p50_us": 162.792,
+      "p95_us": 162.792,
+      "p99_us": 162.792,
+      "max_us": 162.792
+    }
+  },
+  "driver": {
+    "Events": 20005,
+    "Starts": 4,
+    "Crashes": 0,
+    "Messages": 20000,
+    "Dropped": 0,
+    "Timers": 1,
+    "TimersSkipped": 0,
+    "ClientEvents": 0
+  }
+}
