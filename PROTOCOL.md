@@ -88,7 +88,7 @@ Delivers a message from another node or from a client.
 | `from` | string | yes | Name of the sender, a node or a client |
 | `body` | object | yes | Exactly what the sender put in `send`. Diaspore never reads or changes it. |
 
-- The shape of `body` is up to the florets and the workload, for example `{"op": "put", "key": "x", "value": 5}`.
+- The shape of `body` is up to the florets and the workload, for example `{"op": "put", "req": 1, "key": "x", "value": "5"}`. The key-value florets and workload use the shapes in ADR 0021.
 
 ### 4.3 timer
 
@@ -264,15 +264,15 @@ n1 starts with nothing stored and sets a 300 ms election timer.
 `c1` is not in `peers`, so it is a client. n1 saves the value and asks the other nodes to copy it.
 
 ```
-→ {"type":"message","time":1250,"from":"c1","body":{"op":"put","key":"x","value":5}}
-← {"type":"done","store":{"x":"5"},"send":[{"to":"n2","body":{"op":"replicate","key":"x","value":5}},{"to":"n3","body":{"op":"replicate","key":"x","value":5}}]}
+→ {"type":"message","time":1250,"from":"c1","body":{"op":"put","req":1,"key":"x","value":"5"}}
+← {"type":"done","store":{"x":"5"},"send":[{"to":"n2","body":{"op":"replicate","key":"x","value":"5"}},{"to":"n3","body":{"op":"replicate","key":"x","value":"5"}}]}
 ```
 
 n2 confirms. n1 answers the client and resets its election timer by setting the same id again. The timer that was due at 300000 is replaced by one due at 321250.
 
 ```
 → {"type":"message","time":21250,"from":"n2","body":{"op":"replicated","key":"x"}}
-← {"type":"done","send":[{"to":"c1","body":{"op":"put_ok","key":"x"}}],"set_timers":[{"id":"election","after":300000}]}
+← {"type":"done","send":[{"to":"c1","body":{"op":"put_ok","req":1}}],"set_timers":[{"id":"election","after":300000}]}
 ```
 
 The election timer fires. n1 saves its new term and asks for votes. Because `store` merges, saved state is now `{"term":"1","x":"5"}`.

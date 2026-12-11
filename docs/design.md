@@ -109,7 +109,7 @@ What happens to messages and timers aimed at a crashed floret is decided in CP11
 ## 8. Workload and history
 
 Seeded virtual clients send key-value requests to the florets. The history records every request,
-every reply, and when each happened.
+every reply, and when each happened. The request, reply, and history shapes are in ADR 0021.
 
 A request that times out has an unknown outcome. The write may or may not have happened, and
 checkers must treat it that way.
