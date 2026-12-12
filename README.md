@@ -178,7 +178,7 @@ functions, and `PROTOCOL.md` will list the known ones.
 - Seeded workload and client history
 - Checkers: acknowledged writes are never lost, and linearizability via
   [Porcupine](https://github.com/anishathalye/porcupine)
-- An example replicated key-value floret in Go, with one planted bug
+- An example replicated key-value floret in Go, with two planted bugs: lost acked writes and stale reads
 - One small floret in a second language
 - `run`, `dandelion` across all CPU cores, `replay`, `check-determinism`
 - `dandelion` across machines: a coordinator hands out seed ranges to workers, and survives a
