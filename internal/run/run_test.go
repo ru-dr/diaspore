@@ -17,7 +17,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/workload"
 )
 
-var ringBin, kvBin string
+var ringBin, kvBin, kvnodeBin string
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "diaspore-run")
@@ -33,8 +33,16 @@ func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		kvBin += ".exe"
 	}
-	for bin, src := range map[string]string{ringBin: "ring", kvBin: "kv"} {
-		if msg, err := exec.Command("go", "build", "-o", bin, filepath.Join("..", "..", "testdata", src)).CombinedOutput(); err != nil {
+	kvnodeBin = filepath.Join(dir, "kvnode")
+	if runtime.GOOS == "windows" {
+		kvnodeBin += ".exe"
+	}
+	for bin, src := range map[string]string{
+		ringBin:   filepath.Join("testdata", "ring"),
+		kvBin:     filepath.Join("testdata", "kv"),
+		kvnodeBin: filepath.Join("examples", "kv"),
+	} {
+		if msg, err := exec.Command("go", "build", "-o", bin, filepath.Join("..", "..", src)).CombinedOutput(); err != nil {
 			fmt.Fprintf(os.Stderr, "building %s: %v\n%s", src, err, msg)
 			os.Exit(1)
 		}
@@ -187,4 +195,123 @@ func TestWorkloadUnderDrops(t *testing.T) {
 	if len(res.History) != 40 || unknown == 0 {
 		t.Fatalf("want 40 entries with some unknown, got %d entries, %d unknown", len(res.History), unknown)
 	}
+}
+
+// kvnodeConfig runs the example kv floret (CP17) with the given planted bug and a workload, with extra YAML appended.
+func kvnodeConfig(t *testing.T, bug string, clients int, extra string) *config.Config {
+	t.Helper()
+	src := fmt.Sprintf("version: 1\nnodes:\n  count: 3\n  command: [%q, -bug, %q]\nnetwork:\n  delay: 1ms-20ms\nworkload:\n  type: kv\n  clients: %d\n  ops: 100\nrun:\n  duration: 60s\n%s", kvnodeBin, bug, clients, extra)
+	c, err := config.Parse([]byte(src), "test.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// TestKVNodeFaultFree is CP17's done-when: fault-free runs of the example floret are clean.
+// With one client, requests never overlap, so every get must return the last put to its key.
+// The flush bug needs a crash, so it is clean here too. The stale-reads bug is not: see TestKVNodeStaleReads.
+func TestKVNodeFaultFree(t *testing.T) {
+	for _, bug := range []string{"flush", "none"} {
+		testKVNodeFaultFree(t, bug)
+	}
+}
+
+func testKVNodeFaultFree(t *testing.T, bug string) {
+	for _, clients := range []int{1, 3} {
+		for seed := uint64(1); seed <= 5; seed++ {
+			res, err := Seed(kvnodeConfig(t, bug, clients, ""), seed, Options{})
+			if err != nil {
+				t.Fatalf("clients=%d seed %d: %v", clients, seed, err)
+			}
+			if len(res.History) != 100 {
+				t.Fatalf("clients=%d seed %d: want 100 entries, got %d", clients, seed, len(res.History))
+			}
+			last := map[string]*string{}
+			reads := 0
+			for _, e := range res.History {
+				if e.Outcome != workload.OK {
+					t.Fatalf("clients=%d seed %d: fault-free run, want ok: %+v", clients, seed, e)
+				}
+				if clients > 1 {
+					continue
+				}
+				switch e.Op {
+				case "put":
+					last[e.Key] = e.Value
+				case "get":
+					if !sameValue(e.Value, last[e.Key]) {
+						t.Fatalf("seed %d: get %s read %v, last put wrote %v", seed, e.Key, deref(e.Value), deref(last[e.Key]))
+					}
+					if e.Value != nil {
+						reads++
+					}
+				}
+			}
+			if clients == 1 && reads == 0 {
+				t.Fatalf("seed %d: no get read a written value, so the check proved nothing", seed)
+			}
+		}
+	}
+}
+
+// TestKVNodeSameSeedSameRun stands in for check-determinism (CP12): the example floret gives the same
+// history and trace hash every time it runs one seed.
+func TestKVNodeSameSeedSameRun(t *testing.T) {
+	var first bytes.Buffer
+	res, err := Seed(kvnodeConfig(t, "flush", 3, ""), 7, Options{History: &first})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 2; i <= 5; i++ {
+		var again bytes.Buffer
+		res2, err := Seed(kvnodeConfig(t, "flush", 3, ""), 7, Options{History: &again})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again.String() != first.String() || res2.TraceHash != res.TraceHash {
+			t.Fatalf("run %d of seed 7 gave a different history or trace hash", i)
+		}
+	}
+}
+
+// TestKVNodeStaleReads checks the stale-reads bug needs only slow messages, no crash. One client never
+// overlaps its own requests, so every get should return the last put to its key. With one message in ten
+// delayed 50-150 ms, the stale-reads floret breaks that and the correct one does not.
+func TestKVNodeStaleReads(t *testing.T) {
+	const slow = "faults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\n"
+	for bug, wantStale := range map[string]bool{"stale-reads": true, "none": false} {
+		stale := 0
+		for seed := uint64(1); seed <= 5; seed++ {
+			res, err := Seed(kvnodeConfig(t, bug, 1, slow), seed, Options{})
+			if err != nil {
+				t.Fatalf("%s seed %d: %v", bug, seed, err)
+			}
+			last := map[string]*string{}
+			for _, e := range res.History {
+				switch {
+				case e.Outcome != workload.OK:
+					t.Fatalf("%s seed %d: no drops or crashes, want ok: %+v", bug, seed, e)
+				case e.Op == "put":
+					last[e.Key] = e.Value
+				case !sameValue(e.Value, last[e.Key]):
+					stale++
+				}
+			}
+		}
+		if (stale > 0) != wantStale {
+			t.Errorf("%s: %d stale reads in five seeds, want stale reads: %v", bug, stale, wantStale)
+		}
+	}
+}
+
+func sameValue(a, b *string) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return "<none>"
+	}
+	return *p
 }
