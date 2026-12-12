@@ -20,6 +20,8 @@ const (
 	EventCrash
 	// EventStart starts a node, first time or after a crash, and sends it init.
 	EventStart
+	// EventClientTimeout tells a client to give up on a request still waiting for a reply (CP16).
+	EventClientTimeout
 )
 
 func (k EventKind) String() string {
@@ -32,6 +34,8 @@ func (k EventKind) String() string {
 		return "crash"
 	case EventStart:
 		return "start"
+	case EventClientTimeout:
+		return "client-timeout"
 	default:
 		return fmt.Sprintf("EventKind(%d)", int(k))
 	}
@@ -42,13 +46,13 @@ func (k EventKind) String() string {
 type Event struct {
 	Time vtime.Time // when it happens; the queue orders by this
 	Kind EventKind
-	Node string // who it is for: a node, or a client for EventMessage
+	Node string // who it is for: a node, or a client for EventMessage and EventClientTimeout
 
-	Message MessageData // EventMessage only
-	Timer   TimerData   // EventTimer only
+	Message       MessageData       // EventMessage only
+	Timer         TimerData         // EventTimer only
+	ClientTimeout ClientTimeoutData // EventClientTimeout only
 
 	// TODO(CP15): partitions may add kinds and a data struct.
-	// TODO(CP16): client timeouts may add a kind and a data struct.
 }
 
 // MessageData is the part of an event only EventMessage uses.
@@ -61,6 +65,11 @@ type MessageData struct {
 type TimerData struct {
 	ID  string // the id the node chose
 	Gen uint64 // skipped when popped if the timer was replaced, cancelled, or wiped by a crash
+}
+
+// ClientTimeoutData is the part of an event only EventClientTimeout uses.
+type ClientTimeoutData struct {
+	Req uint64 // the request to give up on; ignored if it already finished
 }
 
 // NewMessage builds a message event for to, sent by from.
@@ -78,4 +87,8 @@ func NewCrash(t vtime.Time, node string) Event {
 
 func NewStart(t vtime.Time, node string) Event {
 	return Event{Time: t, Kind: EventStart, Node: node}
+}
+
+func NewClientTimeout(t vtime.Time, client string, req uint64) Event {
+	return Event{Time: t, Kind: EventClientTimeout, Node: client, ClientTimeout: ClientTimeoutData{Req: req}}
 }

@@ -14,9 +14,10 @@ import (
 
 	"github.com/ru-dr/diaspore/internal/config"
 	"github.com/ru-dr/diaspore/internal/trace"
+	"github.com/ru-dr/diaspore/internal/workload"
 )
 
-var ringBin string
+var ringBin, kvBin string
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "diaspore-run")
@@ -28,9 +29,15 @@ func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		ringBin += ".exe"
 	}
-	if msg, err := exec.Command("go", "build", "-o", ringBin, filepath.Join("..", "..", "testdata", "ring")).CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "building ring: %v\n%s", err, msg)
-		os.Exit(1)
+	kvBin = filepath.Join(dir, "kv")
+	if runtime.GOOS == "windows" {
+		kvBin += ".exe"
+	}
+	for bin, src := range map[string]string{ringBin: "ring", kvBin: "kv"} {
+		if msg, err := exec.Command("go", "build", "-o", bin, filepath.Join("..", "..", "testdata", src)).CombinedOutput(); err != nil {
+			fmt.Fprintf(os.Stderr, "building %s: %v\n%s", src, err, msg)
+			os.Exit(1)
+		}
 	}
 	code := m.Run()
 	os.RemoveAll(dir)
@@ -106,7 +113,6 @@ func TestDropStopsTheRing(t *testing.T) {
 
 func TestRefusesWhatIsNotBuilt(t *testing.T) {
 	for name, extra := range map[string]string{
-		"workload": "workload: {type: kv, clients: 1, ops: 1}\n",
 		"checkers": "workload: {type: kv, clients: 1, ops: 1}\ncheckers: [acked-writes]\n",
 		"crash":    "faults:\n  - fault: crash\n    every: 1s\n    restart_after: 1s\n",
 	} {
@@ -128,5 +134,57 @@ func TestStderrPerNode(t *testing.T) {
 	}
 	if len(got) != 3 {
 		t.Fatalf("want a stderr writer for each of 3 nodes, got %v", got)
+	}
+}
+
+// kvConfig runs the kv test floret with a workload.
+func kvConfig(t *testing.T, extra string) *config.Config {
+	t.Helper()
+	src := fmt.Sprintf("version: 1\nnodes:\n  count: 3\n  command: %q\nnetwork:\n  delay: 1ms-5ms\nworkload:\n  type: kv\n  clients: 3\n  ops: 40\nrun:\n  duration: 30s\n%s", kvBin, extra)
+	c, err := config.Parse([]byte(src), "test.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestWorkloadWritesHistory(t *testing.T) {
+	var hist bytes.Buffer
+	res, err := Seed(kvConfig(t, ""), 11, Options{History: &hist})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.History) != 40 || strings.Count(hist.String(), "\n") != 40 {
+		t.Fatalf("want 40 history entries and lines, got %d and:\n%s", len(res.History), hist.String())
+	}
+	for _, e := range res.History {
+		if e.Outcome != workload.OK {
+			t.Fatalf("fault-free run, want ok: %+v", e)
+		}
+	}
+
+	var again bytes.Buffer
+	res2, err := Seed(kvConfig(t, ""), 11, Options{History: &again})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.String() != hist.String() || res2.TraceHash != res.TraceHash {
+		t.Fatal("the same seed gave a different history or trace hash")
+	}
+}
+
+func TestWorkloadUnderDrops(t *testing.T) {
+	res, err := Seed(kvConfig(t, "faults:\n  - fault: drop\n    chance: 0.3\n"), 5, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := 0
+	for _, e := range res.History {
+		if e.Outcome == workload.Unknown {
+			unknown++
+		}
+	}
+	if len(res.History) != 40 || unknown == 0 {
+		t.Fatalf("want 40 entries with some unknown, got %d entries, %d unknown", len(res.History), unknown)
 	}
 }
