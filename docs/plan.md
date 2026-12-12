@@ -71,7 +71,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP9** Lockstep driver: one event, one reply, repeat, with a hang watchdog
 - [x] **CP10** Timers: florets can set and cancel timers
 - [x] **CP11** Storage, crash, and restart: stored state survives a crash
-- [ ] **CP12** `check-determinism`: run one seed twice and compare
+- [x] **CP12** `check-determinism`: run one seed twice and compare (`cmd/diaspore/determinism.go`, ADR 0022)
 
 ### Phase 3: The first real bug
 
@@ -87,7 +87,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 - [ ] **CP20** Parallel dandelion and scaling numbers
 - [ ] **CP21** Linearizability checker with Porcupine
-- [x] **CP22** One tiny raw floret in a second language: `examples/ring-js`, in a mixed Go and JavaScript ring in CI (the check-determinism test waits for CP12)
+- [x] **CP22** One tiny raw floret in a second language: `examples/ring-js`, in a mixed Go and JavaScript ring in CI, and it passes check-determinism
 - [ ] **CP23** Docs and release v0.1.0
 - [ ] **CP24** Dandelion across machines: a coordinator hands out seed ranges to workers, and
   survives a dead worker (formerly bonus B1)

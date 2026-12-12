@@ -1,0 +1,9 @@
+# A floret that breaks the rules by reading the real clock. check-determinism should catch it, from the repo root:
+#   go run ./cmd/diaspore check-determinism -seed 42 -config testdata/clock-reader/diaspore.yaml
+version: 1
+nodes:
+  count: 1
+  command: [go, run, main.go]
+  timeout: 60s # go run compiles before the floret answers init
+run:
+  duration: 3ms

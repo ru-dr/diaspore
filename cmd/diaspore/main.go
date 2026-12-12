@@ -19,8 +19,9 @@ var version = "dev"
 const usage = `usage: diaspore <command> [flags]
 
 commands:
-  run       run one seed of a config and write its trace
-  version   print the version
+  run                 run one seed of a config and write its trace
+  check-determinism   run one seed twice and compare the traces
+  version             print the version
 
 Run "diaspore <command> -h" for a command's flags.
 `
@@ -29,7 +30,8 @@ func main() {
 	os.Exit(dispatch(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// dispatch runs one command and returns the exit code: 0 for success, 1 for a failed run, 2 for bad usage.
+// dispatch runs one command and returns the exit code: 0 for success, 1 for a failed run (for check-determinism,
+// traces that differ), 2 for bad usage.
 func dispatch(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		// The first-run screen: the seed, then how to use it.
@@ -39,6 +41,8 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "run":
 		return runCmd(args[1:], stdout, stderr)
+	case "check-determinism":
+		return checkDeterminism(args[1:], stdout, stderr)
 	case "version", "-version", "--version":
 		fmt.Fprint(stdout, banner(useColor()))
 		return 0

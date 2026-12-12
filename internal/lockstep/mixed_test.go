@@ -57,7 +57,8 @@ func TestMixedLanguageRing(t *testing.T) {
 	}
 }
 
-// TestMixedLanguageRingRepeats stands in for check-determinism (CP12): five runs of one seed give identical logs.
+// TestMixedLanguageRingRepeats: five runs of the mixed ring give identical logs and trace hashes.
+// cmd/diaspore runs check-determinism itself on the JavaScript ring (CP12).
 func TestMixedLanguageRingRepeats(t *testing.T) {
 	node := nodeOrSkip(t)
 	firstLogs, firstRes, firstHash := runMixed(t, node)
