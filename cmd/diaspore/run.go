@@ -15,7 +15,7 @@ import (
 )
 
 // runCmd is "diaspore run": it reads everything about the run from the config and writes
-// trace.jsonl and one stderr file per floret into the output folder.
+// trace.jsonl, one stderr file per floret, and history.jsonl when there is a workload into the output folder.
 func runCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -90,8 +90,21 @@ func execute(cfg *config.Config, s uint64, dir string) (run.Result, error) {
 		return f
 	}
 
-	res, runErr := run.Seed(cfg, s, run.Options{Trace: tw, Stderr: stderrFor})
+	opt := run.Options{Trace: tw, Stderr: stderrFor}
+	var hist *os.File
+	if cfg.Workload != nil {
+		if hist, err = os.Create(filepath.Join(dir, "history.jsonl")); err != nil {
+			tw.Close()
+			return run.Result{}, err
+		}
+		opt.History = hist
+	}
+
+	res, runErr := run.Seed(cfg, s, opt)
 	errs := []error{runErr, tw.Close(), openErr}
+	if hist != nil {
+		errs = append(errs, hist.Close())
+	}
 	for _, f := range files {
 		errs = append(errs, f.Close())
 	}

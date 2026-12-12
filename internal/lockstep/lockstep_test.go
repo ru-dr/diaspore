@@ -238,6 +238,23 @@ func TestClientMessagesGoToOnClient(t *testing.T) {
 	}
 }
 
+// TestClientTimeoutGoesToOnClient: a client timeout reaches the workload hook and no floret.
+func TestClientTimeoutGoesToOnClient(t *testing.T) {
+	var got []sim.Event
+	d, s := fakeRun(t, &fakeNode{}, Config{OnClient: func(s *sim.Sim, ev sim.Event) error {
+		got = append(got, ev)
+		return nil
+	}})
+	schedule(t, s, sim.NewClientTimeout(7, "c1", 3))
+	if _, err := s.Run(d.Handle); err != nil {
+		t.Fatal(err)
+	}
+	want := []sim.Event{sim.NewClientTimeout(7, "c1", 3)}
+	if !reflect.DeepEqual(got, want) || d.Stats.ClientEvents != 1 {
+		t.Fatalf("client got %+v (stats %+v), want %+v", got, d.Stats, want)
+	}
+}
+
 // TestFloretErrorStopsRun: a floret that breaks the protocol stops the run with its error.
 func TestFloretErrorStopsRun(t *testing.T) {
 	broken := errors.New("floret n1: invalid reply")

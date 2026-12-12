@@ -58,6 +58,35 @@ func TestRunWritesTraceAndStderr(t *testing.T) {
 	}
 }
 
+// TestRunWritesHistory: a config with a workload also gets history.jsonl, one line per request.
+func TestRunWritesHistory(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "kv")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	if msg, err := exec.Command("go", "build", "-o", bin, filepath.Join("..", "..", "testdata", "kv")).CombinedOutput(); err != nil {
+		t.Fatalf("building kv: %v\n%s", err, msg)
+	}
+	cfg := fmt.Sprintf("version: 1\nnodes:\n  count: 3\n  command: ./%s\nworkload:\n  type: kv\n  clients: 2\n  ops: 10\nrun:\n  duration: 5s\n", filepath.Base(bin))
+	path := filepath.Join(dir, "diaspore.yaml")
+	if err := os.WriteFile(path, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if code := dispatch([]string{"run", "-seed", "9", "-config", path, "-out", out}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	hist, err := os.ReadFile(filepath.Join(out, "history.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(hist), "\n"); n != 10 {
+		t.Fatalf("history.jsonl has %d lines, want 10:\n%s", n, hist)
+	}
+}
+
 func TestUsageErrors(t *testing.T) {
 	for _, c := range []struct {
 		args []string
