@@ -6,7 +6,8 @@ How fast does the real loop run when every event goes to one floret and waits fo
 
 - **The stack under test:** the real stack from end to end: `sim` loop, `lockstep` handler, `capitulum`, `floret` process driver, JSON Lines over pipes.
 - **Workload:** a ring of N florets passing one message around for 20,000 hops in total. The message delay is a fixed 100 µs of virtual time, and the seed is 4217.
-- **Florets:** `testdata/ring` (Go) and `ring.js` (JavaScript on Node), which behave the same way.
+- **Florets:** `testdata/ring` (Go) and `examples/ring-js/ring.js` (JavaScript on Node), which behave the same way.
+  - The 2026-12-09 runs used a copy of `ring.js` in this folder, from before the CP22 example existed. The two differed only in comments, so the results stand. The copy was removed afterwards.
 - **Sizes:** N = 2, 4, 8, 16 and 32. Each size runs 3 times per language, 30 runs in all.
 - **What's measured:** real time per handled event, recorded by `internal/metrics` outside the simulation (see ADR 0015).
 - **Machine:** MacBook Pro, Apple M4 Pro, 24 GB RAM, Go 1.27.1 (darwin/arm64), Node v24.15.0. Run on 2026-12-09.
