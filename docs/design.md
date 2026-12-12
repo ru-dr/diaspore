@@ -229,7 +229,7 @@ diaspore/
 │   ├── run.go                       CP13
 │   ├── dandelion.go                 CP19
 │   ├── replay.go                    CP19
-│   └── determinism.go               CP12
+│   └── determinism.go               CP12 (ADR 0025)
 ├── internal/
 │   ├── sim/
 │   │   ├── clock.go                 CP1

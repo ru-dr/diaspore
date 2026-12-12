@@ -1,0 +1,10 @@
+# Three JavaScript ring florets. Check that they are deterministic, from the repo root:
+#   go run ./cmd/diaspore check-determinism -seed 42 -config examples/ring-js/diaspore.yaml
+version: 1
+nodes:
+  count: 3
+  command: [node, ring.js]
+network:
+  delay: 1ms-5ms
+run:
+  duration: 1s
