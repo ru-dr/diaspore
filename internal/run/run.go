@@ -26,9 +26,10 @@ var ErrNotBuilt = errors.New("not built yet")
 
 // Options says where a run's outputs go. The zero Options keeps only the trace hash.
 type Options struct {
-	Trace   *trace.Writer               // nil: the trace is hashed but not kept
-	Stderr  func(node string) io.Writer // where each floret's stderr goes, across restarts; nil keeps only the tail
-	History io.Writer                   // gets history.jsonl when the config has a workload; nil keeps it in Result only
+	Trace   *trace.Writer                 // nil: the trace is hashed but not kept
+	Stderr  func(node string) io.Writer   // where each floret's stderr goes, across restarts; nil keeps only the tail
+	History io.Writer                     // gets history.jsonl when the config has a workload; nil keeps it in Result only
+	Wrap    func(sim.Handler) sim.Handler // wraps the lockstep handler, such as metrics.Hook for sweep timing (CP25b); nil: none
 }
 
 // Result is how a run ended.
@@ -129,7 +130,11 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 			return Result{}, err
 		}
 	}
-	res, runErr := loop.Run(d.Handle)
+	var handle sim.Handler = d.Handle
+	if opt.Wrap != nil {
+		handle = opt.Wrap(handle)
+	}
+	res, runErr := loop.Run(handle)
 	closeErr := c.Close()
 	var finishErr error
 	if w != nil && runErr == nil {
