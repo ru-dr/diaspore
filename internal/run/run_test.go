@@ -121,8 +121,8 @@ func TestDropStopsTheRing(t *testing.T) {
 
 func TestRefusesWhatIsNotBuilt(t *testing.T) {
 	for name, extra := range map[string]string{
-		"checkers": "workload: {type: kv, clients: 1, ops: 1}\ncheckers: [acked-writes]\n",
-		"crash":    "faults:\n  - fault: crash\n    every: 1s\n    restart_after: 1s\n",
+		"linearizability": "workload: {type: kv, clients: 1, ops: 1}\ncheckers: [linearizability]\n",
+		"crash":           "faults:\n  - fault: crash\n    every: 1s\n    restart_after: 1s\n",
 	} {
 		if _, err := Seed(ringConfig(t, extra), 1, Options{}); !errors.Is(err, ErrNotBuilt) {
 			t.Errorf("%s: want ErrNotBuilt, got %v", name, err)
@@ -303,6 +303,60 @@ func TestKVNodeStaleReads(t *testing.T) {
 			t.Errorf("%s: %d stale reads in five seeds, want stale reads: %v", bug, stale, wantStale)
 		}
 	}
+}
+
+// TestAckedWritesChecker is CP18's done-when for what can run today: clean runs pass, and the stale-reads bug
+// fails on some seed. The flush bug needs crash schedules (CP15); internal/check tests its history by hand.
+func TestAckedWritesChecker(t *testing.T) {
+	const slow = "faults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\ncheckers: [acked-writes]\n"
+	for bug, wantFail := range map[string]bool{"stale-reads": true, "none": false, "flush": false} {
+		failed := 0
+		for seed := uint64(1); seed <= 10; seed++ {
+			res, err := Seed(kvnodeConfig(t, bug, 3, slow), seed, Options{})
+			if err != nil {
+				t.Fatalf("%s seed %d: %v", bug, seed, err)
+			}
+			if len(res.Checks) != 1 || res.Checks[0].Checker != "acked-writes" {
+				t.Fatalf("%s seed %d: want one acked-writes result, got %+v", bug, seed, res.Checks)
+			}
+			if res.Failed() {
+				failed++
+				if !wantFail {
+					t.Errorf("%s seed %d: %v", bug, seed, res.Checks[0].Violations[0])
+				}
+			}
+		}
+		if wantFail && failed == 0 {
+			t.Errorf("%s: no seed in 1-10 failed acked-writes", bug)
+		}
+		t.Logf("%s: %d of 10 seeds failed", bug, failed)
+	}
+}
+
+// TestAckedWritesNoFalseAlarms runs the correct floret under every message fault at once. Drops give unknown
+// outcomes and duplicates give late copies of puts, which is where a checker could blame a correct system.
+// Without the primary skipping duplicate puts (examples/kv), seeds 56, 58, 66, 84, and 88 fail here.
+func TestAckedWritesNoFalseAlarms(t *testing.T) {
+	const faults = "faults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\n  - fault: drop\n    chance: 0.05\n  - fault: duplicate\n    chance: 0.1\ncheckers: [acked-writes]\n"
+	unknown := 0
+	for seed := uint64(1); seed <= 100; seed++ {
+		res, err := Seed(kvnodeConfig(t, "none", 3, faults), seed, Options{})
+		if err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		if res.Failed() {
+			t.Errorf("seed %d: %v", seed, res.Checks[0].Violations[0])
+		}
+		for _, e := range res.History {
+			if e.Outcome == workload.Unknown {
+				unknown++
+			}
+		}
+	}
+	if unknown == 0 {
+		t.Fatal("no unknown outcomes in 100 seeds, so the faults tested nothing")
+	}
+	t.Logf("%d unknown outcomes in 100 seeds", unknown)
 }
 
 func sameValue(a, b *string) bool {

@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/ru-dr/diaspore/internal/capitulum"
+	"github.com/ru-dr/diaspore/internal/check"
 	"github.com/ru-dr/diaspore/internal/config"
 	"github.com/ru-dr/diaspore/internal/floret"
 	"github.com/ru-dr/diaspore/internal/lockstep"
@@ -35,6 +36,17 @@ type Result struct {
 	Stats     lockstep.Stats
 	TraceHash string           // 64 lowercase hex characters (ADR 0014)
 	History   []workload.Entry // one entry per client request, in the order they finished (ADR 0021); nil without a workload
+	Checks    []check.Result   // one per checker in the config, in config order (ADR 0024)
+}
+
+// Failed reports whether any checker found a violation.
+func (r Result) Failed() bool {
+	for _, c := range r.Checks {
+		if !c.Passed() {
+			return true
+		}
+	}
+	return false
 }
 
 // Seed runs cfg with master seed s: every node starts at time 0 and the run lasts cfg.Run.Duration of virtual time.
@@ -113,6 +125,12 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 	if w != nil {
 		out.History = w.Entries()
 	}
+	// Checkers read the whole history, so they run only when the run finished and every request has its line.
+	if runErr == nil && closeErr == nil && finishErr == nil && len(cfg.Checkers) > 0 {
+		if out.Checks, err = check.Run(cfg.Checkers, out.History); err != nil {
+			return out, err
+		}
+	}
 	if runErr != nil {
 		return out, runErr
 	}
@@ -127,8 +145,10 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 
 // supported refuses the parts of a config that later checkpoints build.
 func supported(cfg *config.Config) error {
-	if len(cfg.Checkers) > 0 {
-		return fmt.Errorf("run: checkers: %w (CP18, CP21)", ErrNotBuilt)
+	for i, name := range cfg.Checkers {
+		if name == config.CheckLinearizability {
+			return fmt.Errorf("run: checkers[%d]: %s is %w (CP21)", i, name, ErrNotBuilt)
+		}
 	}
 	for i, f := range cfg.Faults {
 		if f.Fault == config.FaultCrash {
