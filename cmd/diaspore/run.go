@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/ru-dr/diaspore/internal/check"
 	"github.com/ru-dr/diaspore/internal/config"
 	"github.com/ru-dr/diaspore/internal/run"
 	"github.com/ru-dr/diaspore/internal/trace"
@@ -60,7 +61,32 @@ func runCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "seed %d: %s at %d us after %d steps\n", s, res.Sim.Reason, res.Sim.Time, res.Sim.Steps)
 	fmt.Fprintf(stdout, "trace: %s\nsha256: %s\n", filepath.Join(*outDir, "trace.jsonl"), res.TraceHash)
+	printChecks(stdout, res.Checks)
+	if res.Failed() {
+		return 1
+	}
 	return 0
+}
+
+// maxShown is how many violations a failed checker prints. Every one is in the history, so the rest can be found there.
+const maxShown = 5
+
+// printChecks writes one line per checker, and for a failed one its first few violations.
+func printChecks(w io.Writer, checks []check.Result) {
+	for _, c := range checks {
+		if c.Passed() {
+			fmt.Fprintf(w, "%s: pass\n", c.Checker)
+			continue
+		}
+		fmt.Fprintf(w, "%s: FAIL, %d violations\n", c.Checker, len(c.Violations))
+		for i, v := range c.Violations {
+			if i == maxShown {
+				fmt.Fprintf(w, "  ... and %d more\n", len(c.Violations)-maxShown)
+				break
+			}
+			fmt.Fprintf(w, "  %s\n", v)
+		}
+	}
 }
 
 // execute runs the seed with its outputs in dir, closing every file it opened.

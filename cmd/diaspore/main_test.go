@@ -87,6 +87,41 @@ func TestRunWritesHistory(t *testing.T) {
 	}
 }
 
+// TestRunChecksHistory: with checkers in the config, run prints each verdict, and a failed checker exits 1.
+func TestRunChecksHistory(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "kvnode")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	if msg, err := exec.Command("go", "build", "-o", bin, filepath.Join("..", "..", "examples", "kv")).CombinedOutput(); err != nil {
+		t.Fatalf("building kv: %v\n%s", err, msg)
+	}
+	for bug, want := range map[string]struct {
+		code int
+		line string
+	}{
+		"none":        {0, "acked-writes: pass\n"},
+		"stale-reads": {1, "acked-writes: FAIL, "},
+	} {
+		cfg := fmt.Sprintf("version: 1\nnodes:\n  count: 3\n  command: [./%s, -bug, %s]\nnetwork:\n  delay: 1ms-20ms\n"+
+			"workload:\n  type: kv\n  clients: 3\n  ops: 100\nfaults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\n"+
+			"checkers: [acked-writes]\nrun:\n  duration: 60s\n", filepath.Base(bin), bug)
+		path := filepath.Join(dir, bug+".yaml")
+		if err := os.WriteFile(path, []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr bytes.Buffer
+		code := dispatch([]string{"run", "-seed", "1", "-config", path, "-out", filepath.Join(t.TempDir(), "out")}, &stdout, &stderr)
+		if code != want.code || !strings.Contains(stdout.String(), want.line) {
+			t.Errorf("%s: exit %d, want %d, with %q in:\n%s%s", bug, code, want.code, want.line, stdout.String(), stderr.String())
+		}
+		if bug == "stale-reads" && !strings.Contains(stdout.String(), "was acked at") {
+			t.Errorf("stale-reads: want the first violations printed:\n%s", stdout.String())
+		}
+	}
+}
+
 func TestUsageErrors(t *testing.T) {
 	for _, c := range []struct {
 		args []string

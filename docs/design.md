@@ -120,7 +120,7 @@ checkers must treat it that way.
 
 | Checker | The rule |
 |---|---|
-| `acked-writes` | A write acknowledged to a client is never lost |
+| `acked-writes` | A write acknowledged to a client is never lost: every get that starts after the acknowledgement sees it or a newer write (ADR 0024) |
 | `linearizability` | Every operation looks like it happened at one instant between its start and end, checked with Porcupine |
 
 Checkers are chosen by name in `diaspore.yaml`.

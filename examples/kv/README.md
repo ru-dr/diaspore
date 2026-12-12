@@ -54,7 +54,7 @@ cd ../..
 diaspore run -config examples/kv/diaspore.yaml -seed 1
 ```
 
-The config has no crashes or checkers yet, since `diaspore run` refuses both until they are built. It shows the lines to uncomment once they exist.
+The config runs the `acked-writes` checker (ADR 0024), and `diaspore run` exits 1 when it finds a violation. It has no crashes yet, since `diaspore run` refuses them until CP15; the config shows the lines to uncomment then.
 
 ## Tests
 

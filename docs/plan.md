@@ -80,7 +80,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [ ] **CP15** Crash schedule and partitions
 - [x] **CP16** Workload and history: seeded clients, and a record of what happened
 - [x] **CP17** Example key-value floret with a planted bug
-- [ ] **CP18** Checker: acked writes are never lost
+- [x] **CP18** Checker: acked writes are never lost
 - [ ] **CP19** `.pappus`, replay, and the first sweep
 
 ### Phase 4: Finish the must-haves
