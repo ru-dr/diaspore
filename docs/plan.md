@@ -78,7 +78,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP13** Config file: `diaspore.yaml` describes a whole run
 - [x] **CP14** Faults: delay, drop, and duplicate
 - [ ] **CP15** Crash schedule and partitions
-- [ ] **CP16** Workload and history: seeded clients, and a record of what happened
+- [ ] **CP16** Workload and history: seeded clients, and a record of what happened (request, reply, and history formats done, ADR 0021; clients next)
 - [ ] **CP17** Example key-value floret with a planted bug
 - [ ] **CP18** Checker: acked writes are never lost
 - [ ] **CP19** `.pappus`, replay, and the first sweep
@@ -98,15 +98,15 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 ### A: Deterministic core, Sunday, November 8
 
-- [ ] Ping-pong runs over the simulated network
-- [ ] The same seed gives the same hash, every time
-- [ ] The core has no goroutines and no real clock
-- [ ] `PROTOCOL.md` is written
+- [x] Ping-pong runs over the simulated network
+- [x] The same seed gives the same hash, every time
+- [x] The core has no goroutines and no real clock
+- [x] `PROTOCOL.md` is written
 
 ### B: Real processes in lockstep, Sunday, November 15
 
-- [ ] Real floret processes run in lockstep, with timers
-- [ ] Crash and restart work, with storage
+- [x] Real floret processes run in lockstep, with timers
+- [x] Crash and restart work, with storage
 - [ ] `check-determinism` catches a bad floret
 - [ ] Blog post 1 is published
 
