@@ -14,7 +14,7 @@ internal/run has one entry point, `run.Seed(cfg, seed, options)`, which every co
 
 Florets run with the config file's folder as their working directory, so relative paths in their arguments work from anywhere. The watchdog limit comes from `nodes.timeout`.
 
-`run.Seed` refuses, with an error naming the checkpoint, any part of a config that is not built yet: a workload (CP16), checkers (CP18, CP21), and crash rules (CP15). A run never silently skips part of its config.
+`run.Seed` refuses, with an error naming the checkpoint, any part of a config that is not built yet: checkers (CP18, CP21) and crash rules (CP15). A workload runs since CP16 (ADR 0022), and `diaspore run` then also writes `history.jsonl`. A run never silently skips part of its config.
 
 `diaspore run -seed <n> [-config diaspore.yaml] [-out runs/seed-<n>]` writes `trace.jsonl` and `stderr/<node>.log` into the output folder and prints how the run ended and the trace hash. The seed is required. Exit codes: 0 for a finished run, 1 for a run or config error, 2 for bad usage. `diaspore version` and plain `diaspore` draw the seed from docs/assets/mark-color.svg in the seed gradient, beside the name and version, as the brand guide's Terminal section describes; `diaspore help` and every other command print only the name. The CLI uses Go's flag package, so it needs no dependency; cmd/diaspore/main.go dispatches subcommands, and CP12 and CP19 add theirs there.
 

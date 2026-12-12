@@ -39,6 +39,8 @@ func TestConstructorsSetOnlyTheirFields(t *testing.T) {
 			Event{Time: 20, Kind: EventTimer, Node: "n1", Timer: TimerData{ID: "election", Gen: 3}}},
 		{NewCrash(30, "n2"), Event{Time: 30, Kind: EventCrash, Node: "n2"}},
 		{NewStart(40, "n2"), Event{Time: 40, Kind: EventStart, Node: "n2"}},
+		{NewClientTimeout(50, "c1", 7),
+			Event{Time: 50, Kind: EventClientTimeout, Node: "c1", ClientTimeout: ClientTimeoutData{Req: 7}}},
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -49,12 +51,13 @@ func TestConstructorsSetOnlyTheirFields(t *testing.T) {
 
 func TestEventKindString(t *testing.T) {
 	cases := map[EventKind]string{
-		EventMessage: "message",
-		EventTimer:   "timer",
-		EventCrash:   "crash",
-		EventStart:   "start",
-		0:            "EventKind(0)",
-		99:           "EventKind(99)",
+		EventMessage:       "message",
+		EventTimer:         "timer",
+		EventCrash:         "crash",
+		EventStart:         "start",
+		EventClientTimeout: "client-timeout",
+		0:                  "EventKind(0)",
+		99:                 "EventKind(99)",
 	}
 	for k, want := range cases {
 		if got := k.String(); got != want {

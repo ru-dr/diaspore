@@ -270,6 +270,7 @@ diaspore/
 │   ├── garbage/                     CP8, -mode silent is the CP9 hang floret
 │   ├── ring/                        CP9
 │   ├── counter/                     CP11
+│   ├── kv/                          CP16, answers client requests for wiring tests
 │   └── clock-reader/                CP12
 ├── examples/
 │   ├── kv/
