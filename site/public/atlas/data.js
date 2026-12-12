@@ -5,10 +5,10 @@
 
 const NODES = [
 /* ───────────── What you give ───────────── */
-{ id: "cli", label: "CLI", sub: "run · dandelion · replay", g: "input", x: 170, y: 350,
-  cp: "CP12, CP13, CP19, CP20", owner: "Ash, Rudra", status: "planned", adr: "design §11", file: "cmd/diaspore/",
+{ id: "cli", label: "CLI", sub: "run today; dandelion · replay later", g: "input", x: 170, y: 350,
+  cp: "CP12, CP13, CP19, CP20", owner: "Ash, Rudra", status: "built", adr: "design §11, ADR 0019", file: "cmd/diaspore/",
   what: "The diaspore binary's commands. Each one is a different way of driving the same simulation engine.",
-  takes: [["argv", "the command and its flags, like run --seed 8837421"], ["diaspore.yaml", "path from -c, default ./diaspore.yaml"], ["file.pappus", "for replay only"]],
+  takes: [["argv", "the command and its flags, like run --seed 8837421"], ["diaspore.yaml", "path from -config, default ./diaspore.yaml"], ["file.pappus", "for replay only"]],
   gives: [["exit code", "0 = every seed passed, 1 = a run failed, 2 = setup or usage error"], ["stdout", "a short summary: seed, steps, pass or the failure reason"], ["files", "trace.jsonl, history.jsonl, and a .pappus on failure, under runs/"]],
   uses: ["Config loader (CP13)", "Main loop (CP4)", "Dandelion (CP19, CP20)", "Replay (CP19)"],
   steps: [
@@ -17,7 +17,7 @@ const NODES = [
     "run: one seed. dandelion: a seed range across workers. replay: read a .pappus and rerun it. check-determinism: run one seed twice and diff.",
     "Print the result and exit with the matching code."
   ],
-  code: { real: false, title: "cmd/diaspore/main.go (proposed sketch)", src:
+  code: { real: false, title: "cmd/diaspore/main.go (early sketch: the real code in cmd/diaspore/ differs)", src:
 `func main() {
 	cmd, args := os.Args[1], os.Args[2:]
 	switch cmd {
@@ -40,7 +40,7 @@ FAIL acked-writes at 83.120000s: write x=5 was acked, then lost after n1 crashed
 wrote runs/run-8837421.pappus` } },
 
 { id: "yaml", label: "diaspore.yaml", sub: "the run's setup", g: "input", x: 170, y: 520,
-  cp: "CP13", owner: "Rudra", status: "designing", adr: "ADR 0012 (proposed)", file: "internal/config/config.go",
+  cp: "CP13", owner: "Rudra", status: "built", adr: "ADR 0017", file: "internal/config/config.go",
   what: "One YAML file that describes a whole run: the floret program, how many copies, the workload, the faults, the checkers and the run length.",
   takes: [["diaspore.yaml", "YAML text, version 1"]],
   gives: [["config.Config", "the resolved config: every field checked, every default filled, durations in µs, chances in ppm"], ["errors", "all problems at once, each with line, column and field path"]],
@@ -51,7 +51,7 @@ wrote runs/run-8837421.pappus` } },
     "Fill defaults (watchdog 10s) and validate each section with its own type's rules.",
     "Return the resolved config. It drives the run and is copied into every .pappus."
   ],
-  code: { real: false, title: "internal/config/config.go (proposed sketch)", src:
+  code: { real: false, title: "internal/config/config.go (early sketch: the real code in internal/config/config.go differs)", src:
 `type Config struct {
 	Version  int        §yaml:"version"§
 	Florets  Florets    §yaml:"florets"§
@@ -221,7 +221,7 @@ pop → timer   @300000
 pop → false   (empty)` } },
 
 { id: "loop", label: "Main loop", sub: "pop · deliver · apply", g: "engine", x: 1400, y: 350,
-  cp: "CP4", owner: "HK", status: "planned", adr: "design §3, §4", file: "internal/sim/loop.go",
+  cp: "CP4", owner: "HK", status: "built", adr: "ADR 0005, design §3, §4", file: "internal/sim/loop.go",
   what: "The heart of a run. A single-threaded cycle that repeats until the run's duration is reached or the queue is empty.",
   takes: [["config.Config", "resolved setup"], ["*seed.Source", "for every random draw"], ["the event queue", "seeded with init, workload and fault events"]],
   gives: [["Result", "pass, or a failure with kind, time, step and reason"], ["trace lines", "one per step, to the trace writer"], ["history", "via the workload"]],
@@ -234,7 +234,7 @@ pop → false   (empty)` } },
     "Apply the reply in order: store, cancel_timers, set_timers, send, log.",
     "Write one trace line. Repeat."
   ],
-  code: { real: false, title: "internal/sim/loop.go (proposed sketch)", src:
+  code: { real: false, title: "internal/sim/loop.go (early sketch: the real code in internal/sim/loop.go differs)", src:
 `func (s *Sim) Run() Result {
 	for {
 		ev, ok := s.queue.pop()
@@ -266,7 +266,7 @@ pop → false   (empty)` } },
         queue now: [n1→n2 @21250, n1 timer @300000]` } },
 
 { id: "trace", label: "Trace and hash", sub: "trace.jsonl + SHA-256", g: "engine", x: 1400, y: 180,
-  cp: "CP5", owner: "Rudra", status: "designing", adr: "ADR 0011 (proposed)", file: "internal/trace/",
+  cp: "CP5", owner: "Rudra", status: "built", adr: "ADR 0014", file: "internal/trace/trace.go",
   what: "A line-by-line record of the run plus its fingerprint. Two runs are identical exactly when their hashes match.",
   takes: [["Step(event, reply)", "after every floret reply"], ["fault lines", "kind: drop, duplicate … from CP6 and CP14"]],
   gives: [["trace.jsonl", "one JSON object per line"], ["Hash()", "SHA-256 of the whole file, 64 lowercase hex"]],
@@ -277,7 +277,7 @@ pop → false   (empty)` } },
     "Write it through io.MultiWriter to the file and the hasher at once, so the file is never read back.",
     "At the end, Hash() returns the hex digest. sha256sum trace.jsonl gives the same value."
   ],
-  code: { real: false, title: "internal/trace/trace.go (proposed sketch, ADR 0011)", src:
+  code: { real: false, title: "internal/trace/trace.go (early sketch: the real code in internal/trace/trace.go differs)", src:
 `type Line struct {
 	Step  int64           §json:"step"§
 	Time  vtime.Time      §json:"time"§
@@ -301,7 +301,7 @@ func (w *Writer) Hash() string { return hex.EncodeToString(w.h.Sum(nil)) }` },
 Hash() = 3f9c1e…(64 hex)` } },
 
 { id: "timers", label: "Timers", sub: "set · cancel · fire", g: "engine", x: 990, y: 520,
-  cp: "CP10", owner: "Ash", status: "planned", adr: "PROTOCOL.md §5.2", file: "internal/sim/timers.go",
+  cp: "CP10", owner: "Ash", status: "built", adr: "ADR 0013, PROTOCOL.md §5.2", file: "internal/capitulum/timers.go",
   what: "How a floret waits without sleeping. It asks for a timer in its reply and later gets a timer event.",
   takes: [["set_timers", "[{id, after}] from a reply, after in µs ≥ 1"], ["cancel_timers", "[id, …] from a reply"]],
   gives: [["timer events", "pushed into the queue at now + after"], ["protocol.Timer", "{type: timer, time, id} delivered to the floret"]],
@@ -312,7 +312,7 @@ Hash() = 3f9c1e…(64 hex)` } },
     "If one reply names the same id twice, the later entry wins.",
     "When a timer pops and isn't cancelled, deliver {type: timer, id} to its floret."
   ],
-  code: { real: false, title: "internal/sim/timers.go (proposed sketch)", src:
+  code: { real: false, title: "internal/sim/timers.go (early sketch: the real code in internal/capitulum/timers.go differs)", src:
 `type timerKey struct{ node, id string }
 
 func (s *Sim) applyTimers(node string, d *protocol.Done) {
@@ -332,7 +332,7 @@ func (s *Sim) applyTimers(node string, d *protocol.Done) {
 (the older election timer @300000 is now stale and skipped)` } },
 
 { id: "storage", label: "Storage", sub: "survives crashes", g: "engine", x: 990, y: 690,
-  cp: "CP11", owner: "Ash", status: "planned", adr: "ADR 0010, PROTOCOL.md §7", file: "internal/sim/storage.go",
+  cp: "CP11", owner: "Ash", status: "built", adr: "ADR 0010, 0013, PROTOCOL.md §7", file: "internal/capitulum/storage.go",
   what: "The only state a floret keeps through a crash. Diaspore holds it for the floret, like a disk that never fails.",
   takes: [["store", "map of key → string, or null to delete, from a reply"]],
   gives: [["stored", "the floret's full map, sent in init after a restart"]],
@@ -342,7 +342,7 @@ func (s *Sim) applyTimers(node string, d *protocol.Done) {
     "Listed keys are set, null deletes, unlisted keys stay as they were.",
     "On restart, the whole map goes into init.stored."
   ],
-  code: { real: false, title: "internal/sim/storage.go (proposed sketch)", src:
+  code: { real: false, title: "internal/sim/storage.go (early sketch: the real code in internal/capitulum/storage.go differs)", src:
 `func (s *Sim) applyStore(node string, store map[string]*string) {
 	m := s.stored[node]
 	for k, v := range store {
@@ -357,7 +357,7 @@ func (s *Sim) applyTimers(node string, d *protocol.Done) {
 
 /* ───────────── Simulated world ───────────── */
 { id: "network", label: "Simulated network", sub: "seeded delays", g: "world", x: 580, y: 520,
-  cp: "CP6", owner: "Rudra", status: "planned", adr: "design §6", file: "internal/network/",
+  cp: "CP6", owner: "Rudra", status: "built", adr: "ADR 0018", file: "internal/network/network.go",
   what: "Florets never talk directly. Every message goes through Diaspore, which decides when it arrives, or whether it does.",
   takes: [["send", "[{to, body}] from a reply, in listed order"], ["delay stream", "seed.Stream(\"delay\")"], ["fault rules", "from CP14"]],
   gives: [["message events", "pushed into the queue at now + delay, zero, one or two copies"], ["fault trace lines", "kind: drop, duplicate"]],
@@ -369,7 +369,7 @@ func (s *Sim) applyTimers(node string, d *protocol.Done) {
     "Run the fault rules: drop, duplicate, extra delay.",
     "Push each surviving copy as a message event at now + delay."
   ],
-  code: { real: false, title: "internal/network/network.go (proposed sketch)", src:
+  code: { real: false, title: "internal/network/network.go (early sketch: the real code in internal/network/network.go differs)", src:
 `func (n *Network) Send(now vtime.Time, from string, s protocol.Send) {
 	delay := vtime.Time(n.delay.Int64N(int64(n.max-n.min))) + n.min
 	copies := n.faults.Apply(from, s.To, &delay) // 0, 1 or 2
@@ -383,7 +383,7 @@ func (s *Sim) applyTimers(node string, d *protocol.Done) {
 n3: drop roll 0.013 < 0.02 → dropped, trace kind "drop"` } },
 
 { id: "faults", label: "Fault rules", sub: "delay · drop · duplicate", g: "world", x: 580, y: 690,
-  cp: "CP14", owner: "Rudra", status: "planned", adr: "design §6", file: "internal/faults/rules.go",
+  cp: "CP14", owner: "Rudra", status: "built", adr: "ADR 0018", file: "internal/network/network.go",
   what: "Building blocks that say which messages, what goes wrong and how often. Combining them makes complex failures.",
   takes: [["faults:", "rules from the resolved config"], ["a message", "from, to"], ["fault streams", "one per rule kind"]],
   gives: [["a verdict per message", "drop it, duplicate it, or add delay"]],
@@ -394,7 +394,7 @@ n3: drop roll 0.013 < 0.02 → dropped, trace kind "drop"` } },
     "chance is in parts per million: roll IntN(1_000_000) < chance.",
     "The result goes back to the network and into the trace."
   ],
-  code: { real: false, title: "internal/faults/rules.go (proposed sketch)", src:
+  code: { real: false, title: "internal/faults/rules.go (early sketch: the real code in internal/network/network.go differs)", src:
 `type Rule interface {
 	Matches(from, to string) bool
 	Apply(r *rand.Rand, m *Msg) // may set m.Drop, m.Copies, m.Delay
@@ -441,7 +441,7 @@ func (s *Sim) restart(node string) error {
 
 /* ───────────── Process boundary ───────────── */
 { id: "lockstep", label: "Lockstep driver", sub: "one event, one reply", g: "boundary", x: 1400, y: 1130,
-  cp: "CP9", owner: "Ash", status: "planned", adr: "design §4, ADR 0010", file: "internal/capitulum/",
+  cp: "CP9", owner: "Ash", status: "built", adr: "ADR 0012, 0013", file: "internal/lockstep/lockstep.go",
   what: "Sends one event to one floret and waits for its one reply before anything else happens. This is what keeps runs identical.",
   takes: [["event", "protocol.Init, Message or Timer for one floret"]],
   gives: [["*protocol.Done", "the validated reply"], ["error", "protocol break, exit, or hang after the watchdog"]],
@@ -452,7 +452,7 @@ func (s *Sim) restart(node string) error {
     "Decode it strictly with protocol.DecodeReply, plus checks that need context (send targets).",
     "Return the reply. Only one floret process is ever running."
   ],
-  code: { real: false, title: "internal/capitulum/lockstep.go (proposed sketch)", src:
+  code: { real: false, title: "internal/capitulum/lockstep.go (early sketch: the real code in internal/lockstep/lockstep.go differs)", src:
 `func (c *Capitulum) Deliver(node string, ev any) (*protocol.Done, error) {
 	p := c.procs[node]
 	if err := p.WriteLine(ev); err != nil {
@@ -475,7 +475,7 @@ func (s *Sim) restart(node string) error {
 round trip ≈ 7.7 µs for a Go floret (E4)` } },
 
 { id: "driver", label: "Process driver", sub: "spawn · pipes · kill", g: "boundary", x: 1400, y: 1300,
-  cp: "CP8", owner: "Ash", status: "planned", adr: "ADR 0006", file: "internal/capitulum/process.go",
+  cp: "CP8", owner: "Ash", status: "built", adr: "ADR 0006, 0011", file: "internal/floret/process.go",
   what: "Starts each floret as a real OS process and connects to it through stdin, stdout and stderr.",
   takes: [["florets.command", "argv from the config"], ["node name", "n1, n2, n3"], ["init", "protocol.NewInit(...)"]],
   gives: [["a running process", "with line-based stdin/stdout"], ["stderr file", "per floret, never parsed"], ["error", "if the init reply's protocol isn't 1"]],
@@ -486,7 +486,7 @@ round trip ≈ 7.7 µs for a Go floret (E4)` } },
     "Send init. The reply must carry protocol: 1, or the run stops before it starts.",
     "Kill on crash or at the end of the run."
   ],
-  code: { real: false, title: "internal/capitulum/process.go (proposed sketch)", src:
+  code: { real: false, title: "internal/capitulum/process.go (early sketch: the real code in internal/floret/process.go differs)", src:
 `func start(node string, argv []string, stderr io.Writer) (*proc, error) {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	in, _ := cmd.StdinPipe()
@@ -545,7 +545,7 @@ func DecodeReply(line []byte) (*Done, error) {
   example: { in: `{"type":"done","set_timer":[{"id":"e","after":5}]}`, out: `invalid reply: json: unknown field "set_timer"` } },
 
 { id: "failures", label: "Protocol breaks", sub: "stop the run", g: "boundary", x: 990, y: 1300,
-  cp: "CP8, CP9", owner: "Ash", status: "planned", adr: "ADR 0010, PROTOCOL.md §8", file: "internal/capitulum/",
+  cp: "CP8, CP9", owner: "Ash", status: "built", adr: "ADR 0010, PROTOCOL.md §8", file: "internal/floret/process.go",
   what: "When a floret breaks the protocol, the run stops and counts as a failure, because the same seed reproduces it.",
   takes: [["errors", "from the lockstep driver and process driver"]],
   gives: [["Failure{kind: protocol}", "with floret, time, step and reason"], ["a .pappus", "like a checker failure"]],
@@ -557,7 +557,7 @@ func DecodeReply(line []byte) (*Done, error) {
     "No reply within the watchdog: stop, marked as a hang.",
     "Exception: protocol version mismatch on init is a plain error before the run, with no pappus."
   ],
-  code: { real: false, title: "failure reasons (PROTOCOL.md §8)", src:
+  code: { real: false, title: "failure reasons (PROTOCOL.md §8) (early sketch: the real code in internal/floret/process.go differs)", src:
 `floret n2: reply is not valid JSON: ...
 floret n2: invalid reply: ...
 floret n2: unknown reply field "set_timer"
@@ -730,7 +730,7 @@ func (ackedWrites) Check(h []workload.Op) *Failure {
 c2 get x → (missing) [2000000..2050000]`, out: "FAIL acked-writes at 2.050000s: write x=5 was acked, then lost" } },
 
 { id: "pappus", label: ".pappus file", sub: "a failure you can replay", g: "verdict", x: 580, y: 1300,
-  cp: "CP19", owner: "Rudra", status: "designing", adr: "ADR 0013 (proposed)", file: "internal/pappus/pappus.go",
+  cp: "CP19", owner: "Rudra", status: "planned", adr: "design §10", file: "internal/pappus/pappus.go",
   what: "The replay file written when a run fails. Everything needed to reproduce the failure on another machine.",
   takes: [["seed", "uint64, at most 2^53 − 1"], ["config.Config", "resolved"], ["floret hashes", "SHA-256 of each program"], ["trace hash", "from the trace writer"], ["Failure", "kind, checker or floret, time, step, reason"]],
   gives: [["runs/run-<seed>.pappus", "indented JSON, fixed field order, trailing newline"]],
@@ -775,7 +775,7 @@ type Failure struct {
 }` } },
 
 { id: "replay", label: "Replay", sub: "same seed, same hash", g: "verdict", x: 580, y: 1470,
-  cp: "CP19", owner: "Rudra", status: "planned", adr: "ADR 0013 (proposed)", file: "cmd/diaspore/replay.go",
+  cp: "CP19", owner: "Rudra", status: "planned", adr: "design §10, §11", file: "cmd/diaspore/replay.go",
   what: "Reruns a saved failure from its .pappus and proves it happened the same way.",
   takes: [["file.pappus", "path"], ["--strict", "refuse if a floret program changed"]],
   gives: [["same hash", "the exact same run happened"], ["warning", "floret program changed since the pappus"], ["different hash", "the run changed, for example after a fix"]],

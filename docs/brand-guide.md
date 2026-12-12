@@ -48,7 +48,7 @@ Descriptor: **Deterministic simulation and failure search for distributed system
 | [`favicon.svg`](assets/favicon.svg) | Bold color seed on a white tile for 16–64px: favicons, browser tabs. |
 | [`favicon-32.png`](assets/favicon-32.png), [`apple-touch-icon.png`](assets/apple-touch-icon.png) | 32px and 180px renders of the favicon. |
 | [`mark-small-ink.svg`](assets/mark-small-ink.svg), [`mark-small-light.svg`](assets/mark-small-light.svg) | Bold seed, transparent, for 16–32px where the standard mark's thin bars fade. |
-| [`seed.txt`](assets/seed.txt) | The seed in terminal characters, 38 columns by 25 rows. |
+| [`seed.txt`](assets/seed.txt) | The seed in plain terminal characters, 38 columns by 25 rows, for places without block characters. The CLI draws from `mark-color.svg` instead (see Terminal). |
 | [`avatar.png`](assets/avatar.png) | 512×512 profile image for GitHub org, social accounts. |
 | [`social-preview.png`](assets/social-preview.png) | 1280×640 GitHub social preview. Set under repo Settings, Social preview. |
 
@@ -162,11 +162,27 @@ two values, and tighter in-row gaps clog the center of the head.
 
 ## Terminal
 
-[`assets/seed.txt`](assets/seed.txt) is the seed drawn with `━` bars and `▪` dots, one text line
-per row of the mark, so it keeps the row grid. It is 38 columns by 25 rows, which is too tall for
-a routine header. Use it for `diaspore --version` and the first-run screen, and print only the
-name on ordinary commands. It must render in a plain terminal with no color. If color is used,
-it is the terminal default color only, never the seed colors as text.
+The CLI draws the seed from `mark-color.svg` itself, so it is the real mark bar for bar. Each row
+of the mark is one terminal line, and each bar is a run of `▆` (lower three-quarter block): 10 of
+the 14.25 row pitch is about 70%, so the bars read thick and the gap between rows still shows. One
+column is half the row pitch, which keeps the mark's proportions in a terminal cell that is about
+twice as tall as it is wide. It is about 38 columns by 25 rows, too tall for a routine header, so
+only `diaspore --version` and the first-run screen (plain `diaspore`) show it; ordinary commands
+print only the name.
+
+In a terminal that allows color, each row takes the seed gradient color at that row's height, in
+24-bit color: the brighter dark-ground set by default, or the light set when `COLORFGBG` reports a
+light background. The text beside it uses the seed colors sparingly, one solid color per word and only where the word
+carries meaning: the name is bold green, the head of the seed; in the tagline, "Seeds" is green and
+"failures" coral, the two ends of the seed; the version is amber; and "(modified)" after a commit is
+coral, as a warning. Text is never colored letter by letter. The description and values stay in the
+terminal's own color, and the labels and rule are dim. The name here is terminal text, not the
+outlined wordmark, so the rule that the wordmark is never filled with the gradient does not apply.
+When the output is not a terminal, `NO_COLOR` is set, or `TERM=dumb`, the same blocks
+print with no color.
+
+[`assets/seed.txt`](assets/seed.txt) is an older plain-character drawing of the seed (`━` bars and
+`▪` dots, 38 by 25) for places that cannot show block characters. The CLI does not use it.
 
 ## Typography
 

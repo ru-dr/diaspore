@@ -93,7 +93,7 @@ A fault rule says three things: which messages, what goes wrong, and how often. 
 Faults are building blocks. New behavior comes from combining rules. New building blocks can be
 added in Go later.
 
-Whether reordering needs its own fault, or already comes from random delays, is decided in CP6.
+Reordering needs no fault of its own: every message draws its own delay, so a later message can overtake an earlier one (ADR 0018).
 
 ---
 
@@ -224,7 +224,7 @@ diaspore/
 │   ├── ci.yml                       CP0, determinism check added in CP12
 │   └── release.yml                  CP23
 ├── cmd/diaspore/
-│   ├── main.go                      CP12
+│   ├── main.go                      CP13, commands added by CP12 and CP19
 │   ├── run.go                       CP13
 │   ├── dandelion.go                 CP19
 │   ├── replay.go                    CP19
@@ -238,7 +238,8 @@ diaspore/
 │   ├── vtime/vtime.go               CP1
 │   ├── seed/seed.go                 CP3
 │   ├── trace/trace.go               CP5
-│   ├── network/network.go           CP6
+│   ├── network/network.go           CP6, and the CP14 message faults (ADR 0018)
+│   ├── run/run.go                   CP13, runs one seed for every command (ADR 0019)
 │   ├── protocol/protocol.go         CP7
 │   ├── floret/process.go            CP8
 │   ├── lockstep/lockstep.go         CP9, the handler the loop calls
@@ -248,7 +249,6 @@ diaspore/
 │   │   └── storage.go               CP11
 │   ├── config/config.go             CP13
 │   ├── faults/
-│   │   ├── rules.go                 CP14
 │   │   ├── crash.go                 CP15
 │   │   └── partition.go             CP15
 │   ├── workload/

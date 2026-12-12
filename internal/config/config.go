@@ -39,6 +39,7 @@ const WorkloadKV = "kv"
 type Config struct {
 	Version  int       `json:"version"`
 	Nodes    Nodes     `json:"nodes"`
+	Network  Network   `json:"network"`
 	Workload *Workload `json:"workload,omitempty"` // nil: no clients
 	Faults   []Fault   `json:"faults,omitempty"`   // in the order written
 	Checkers []string  `json:"checkers,omitempty"` // in the order written
@@ -55,6 +56,11 @@ type Nodes struct {
 	Timeout time.Duration `json:"timeout,omitempty"` // real-time watchdog limit per reply; zero means floret.DefaultTimeout (ADR 0010)
 }
 
+// Network holds the simulated network's settings (CP6).
+type Network struct {
+	Delay Range `json:"delay"` // base delay of every message; 0s when left out
+}
+
 // Workload describes the seeded clients (CP16).
 type Workload struct {
 	Type    string `json:"type"`
@@ -65,6 +71,8 @@ type Workload struct {
 // Fault is one fault rule. Which fields are set depends on the kind.
 type Fault struct {
 	Fault        string   `json:"fault"`
+	From         []string `json:"from,omitempty"`          // delay, drop, duplicate: senders it matches; empty matches any
+	To           []string `json:"to,omitempty"`            // delay, drop, duplicate: targets it matches; empty matches any
 	Amount       *Range   `json:"amount,omitempty"`        // delay
 	Chance       *float64 `json:"chance,omitempty"`        // delay, drop, duplicate; delay defaults to always
 	Every        *Range   `json:"every,omitempty"`         // crash

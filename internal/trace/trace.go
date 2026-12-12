@@ -19,18 +19,29 @@ import (
 
 // Line kinds. CP6 and CP14 add their own, such as a dropped message, through the same Writer.
 const (
-	KindStep  = "step"  // one event Diaspore sent to a floret and the reply it got back
-	KindCrash = "crash" // Diaspore killed a running floret; it has no event or reply
+	KindStep      = "step"      // one event Diaspore sent to a floret and the reply it got back
+	KindCrash     = "crash"     // Diaspore killed a running floret; it has no event or reply
+	KindDelay     = "delay"     // a fault rule delayed a message (CP14)
+	KindDrop      = "drop"      // a fault rule dropped a message (CP14)
+	KindDuplicate = "duplicate" // a fault rule sent an extra copy of a message (CP14)
+	KindLost      = "lost"      // a message reached a node that was down (ADR 0010)
 )
 
 // Line is one line of trace.jsonl. Its field order is part of the trace format: changing it needs a new ADR.
+// Message lines (delay, drop, duplicate, lost) name the target in Node and fill From and Body.
+// Fault lines also give the rule's index in the config, and delay and duplicate lines give the arrival time.
+// Event is any, not protocol.Event, so a trace line can be decoded back.
 type Line struct {
-	Kind  string         `json:"kind"`
-	Step  int            `json:"step"`
-	Time  vtime.Time     `json:"time"`
-	Node  string         `json:"node"`
-	Event any            `json:"event,omitempty"`
-	Reply *protocol.Done `json:"reply,omitempty"`
+	Kind   string          `json:"kind"`
+	Step   int             `json:"step"`
+	Time   vtime.Time      `json:"time"`
+	Node   string          `json:"node"`
+	From   string          `json:"from,omitempty"`
+	Rule   *int            `json:"rule,omitempty"`
+	Arrive *vtime.Time     `json:"arrive,omitempty"`
+	Body   json.RawMessage `json:"body,omitempty"`
+	Event  any             `json:"event,omitempty"`
+	Reply  *protocol.Done  `json:"reply,omitempty"`
 }
 
 // Writer writes trace lines and hashes every byte it writes, so the file is never read back.
