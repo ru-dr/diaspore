@@ -1,4 +1,4 @@
-# 0022. check-determinism
+# 0025. check-determinism
 
 ## Status
 

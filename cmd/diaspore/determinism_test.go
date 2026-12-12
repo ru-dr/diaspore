@@ -36,8 +36,8 @@ func writeConfig(t *testing.T, prog string, count int, duration string) string {
 	return path
 }
 
-// check runs check-determinism with args and returns the exit code and both outputs.
-func check(args ...string) (int, string, string) {
+// checkDet runs check-determinism with args and returns the exit code and both outputs.
+func checkDet(args ...string) (int, string, string) {
 	var stdout, stderr bytes.Buffer
 	code := dispatch(append([]string{"check-determinism"}, args...), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
@@ -46,7 +46,7 @@ func check(args ...string) (int, string, string) {
 // TestRingIsDeterministic is the build guide's first CP12 test: a well-behaved floret passes.
 func TestRingIsDeterministic(t *testing.T) {
 	cfg := writeConfig(t, buildFloret(t, "ring"), 3, "1s")
-	code, out, errOut := check("-seed", "42", "-config", cfg)
+	code, out, errOut := checkDet("-seed", "42", "-config", cfg)
 	if code != exitSame || !strings.HasPrefix(out, "deterministic: seed 42") {
 		t.Fatalf("exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
@@ -57,7 +57,7 @@ func TestRingIsDeterministic(t *testing.T) {
 func TestClockReaderIsCaught(t *testing.T) {
 	cfg := writeConfig(t, buildFloret(t, "clock-reader"), 1, "3ms")
 	keep := t.TempDir()
-	code, out, errOut := check("-seed", "42", "-config", cfg, "-keep", keep)
+	code, out, errOut := checkDet("-seed", "42", "-config", cfg, "-keep", keep)
 	if code != exitDiffer {
 		t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", code, exitDiffer, out, errOut)
 	}
@@ -83,7 +83,7 @@ func TestRingJSPassesCheckDeterminism(t *testing.T) {
 		t.Skip("node is not installed")
 	}
 	cfg := filepath.Join("..", "..", "examples", "ring-js", "diaspore.yaml")
-	code, out, errOut := check("-seed", "42", "-config", cfg)
+	code, out, errOut := checkDet("-seed", "42", "-config", cfg)
 	if code != exitSame {
 		t.Fatalf("exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
@@ -100,7 +100,7 @@ func TestTroubleIsNotDifference(t *testing.T) {
 		"floret missing": {"-seed", "1", "-config", writeConfig(t, filepath.Join(t.TempDir(), "no-such-floret"), 1, "1s")},
 	}
 	for name, args := range cases {
-		if code, _, _ := check(args...); code != exitTrouble {
+		if code, _, _ := checkDet(args...); code != exitTrouble {
 			t.Errorf("%s: exit %d, want %d", name, code, exitTrouble)
 		}
 	}

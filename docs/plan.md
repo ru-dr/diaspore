@@ -71,7 +71,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP9** Lockstep driver: one event, one reply, repeat, with a hang watchdog
 - [x] **CP10** Timers: florets can set and cancel timers
 - [x] **CP11** Storage, crash, and restart: stored state survives a crash
-- [x] **CP12** `check-determinism`: run one seed twice and compare (`cmd/diaspore/determinism.go`, ADR 0022)
+- [x] **CP12** `check-determinism`: run one seed twice and compare (`cmd/diaspore/determinism.go`, ADR 0025)
 
 ### Phase 3: The first real bug
 

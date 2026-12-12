@@ -16,7 +16,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/trace"
 )
 
-// check-determinism exit codes follow diff and cmp, so a script can tell "differ" from "could not check" (ADR 0022).
+// check-determinism exit codes follow diff and cmp, so a script can tell "differ" from "could not check" (ADR 0025).
 const (
 	exitSame    = 0
 	exitDiffer  = 1
