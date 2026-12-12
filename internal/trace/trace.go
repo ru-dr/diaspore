@@ -25,11 +25,15 @@ const (
 	KindDrop      = "drop"      // a fault rule dropped a message (CP14)
 	KindDuplicate = "duplicate" // a fault rule sent an extra copy of a message (CP14)
 	KindLost      = "lost"      // a message reached a node that was down (ADR 0010)
+	KindCut       = "cut"       // a partition stopped a message between groups (CP15)
+	KindPartition = "partition" // a partition rule split the nodes into groups (CP15)
+	KindHeal      = "heal"      // that partition ended (CP15)
 )
 
 // Line is one line of trace.jsonl. Its field order is part of the trace format: changing it needs a new ADR.
-// Message lines (delay, drop, duplicate, lost) name the target in Node and fill From and Body.
+// Message lines (delay, drop, duplicate, lost, cut) name the target in Node and fill From and Body.
 // Fault lines also give the rule's index in the config, and delay and duplicate lines give the arrival time.
+// Partition and heal lines have no node; they give the rule and the groups (ADR 0026).
 // Event is any, not protocol.Event, so a trace line can be decoded back.
 type Line struct {
 	Kind   string          `json:"kind"`
@@ -42,6 +46,7 @@ type Line struct {
 	Body   json.RawMessage `json:"body,omitempty"`
 	Event  any             `json:"event,omitempty"`
 	Reply  *protocol.Done  `json:"reply,omitempty"`
+	Groups [][]string      `json:"groups,omitempty"`
 }
 
 // Writer writes trace lines and hashes every byte it writes, so the file is never read back.

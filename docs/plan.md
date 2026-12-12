@@ -77,7 +77,7 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 - [x] **CP13** Config file: `diaspore.yaml` describes a whole run
 - [x] **CP14** Faults: delay, drop, and duplicate
-- [ ] **CP15** Crash schedule and partitions
+- [x] **CP15** Crash schedule and partitions (`internal/faults`, ADR 0026)
 - [x] **CP16** Workload and history: seeded clients, and a record of what happened
 - [x] **CP17** Example key-value floret with a planted bug
 - [x] **CP18** Checker: acked writes are never lost

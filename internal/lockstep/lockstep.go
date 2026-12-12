@@ -37,6 +37,7 @@ type Stats struct {
 	Events        int // every event handled
 	Starts        int // starts and restarts
 	Crashes       int
+	Partitions    int // partitions that started (CP15)
 	Messages      int // messages delivered to a floret
 	Dropped       int // messages to a node that was down (ADR 0010)
 	Timers        int // timers that fired
@@ -109,6 +110,15 @@ func (d *Driver) Handle(s *sim.Sim, ev sim.Event) error {
 		d.Stats.Crashes++
 	case sim.EventClientTimeout:
 		return d.client(s, ev)
+	case sim.EventPartition, sim.EventHeal:
+		// The network cuts messages by the planned schedule; this event only marks it in the trace (ADR 0026).
+		kind := trace.KindHeal
+		if ev.Kind == sim.EventPartition {
+			kind = trace.KindPartition
+			d.Stats.Partitions++
+		}
+		rule := ev.Partition.Rule
+		return d.trace(trace.Line{Kind: kind, Time: now, Rule: &rule, Groups: ev.Partition.Groups})
 	default:
 		return fmt.Errorf("lockstep: event at %d for %q has unknown kind %v", ev.Time, ev.Node, ev.Kind)
 	}

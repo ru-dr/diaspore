@@ -22,6 +22,10 @@ const (
 	EventStart
 	// EventClientTimeout tells a client to give up on a request still waiting for a reply (CP16).
 	EventClientTimeout
+	// EventPartition marks a partition starting. The network already knows when it is on (ADR 0026).
+	EventPartition
+	// EventHeal marks that partition ending.
+	EventHeal
 )
 
 func (k EventKind) String() string {
@@ -36,6 +40,10 @@ func (k EventKind) String() string {
 		return "start"
 	case EventClientTimeout:
 		return "client-timeout"
+	case EventPartition:
+		return "partition"
+	case EventHeal:
+		return "heal"
 	default:
 		return fmt.Sprintf("EventKind(%d)", int(k))
 	}
@@ -51,8 +59,7 @@ type Event struct {
 	Message       MessageData       // EventMessage only
 	Timer         TimerData         // EventTimer only
 	ClientTimeout ClientTimeoutData // EventClientTimeout only
-
-	// TODO(CP15): partitions may add kinds and a data struct.
+	Partition     *PartitionData    // EventPartition and EventHeal only; a pointer keeps Event comparable
 }
 
 // MessageData is the part of an event only EventMessage uses.
@@ -91,4 +98,18 @@ func NewStart(t vtime.Time, node string) Event {
 
 func NewClientTimeout(t vtime.Time, client string, req uint64) Event {
 	return Event{Time: t, Kind: EventClientTimeout, Node: client, ClientTimeout: ClientTimeoutData{Req: req}}
+}
+
+// PartitionData is the part of an event only EventPartition and EventHeal use.
+type PartitionData struct {
+	Rule   int        // the partition rule's position in the config's faults list
+	Groups [][]string // the groups that cannot reach each other
+}
+
+func NewPartition(t vtime.Time, rule int, groups [][]string) Event {
+	return Event{Time: t, Kind: EventPartition, Partition: &PartitionData{Rule: rule, Groups: groups}}
+}
+
+func NewHeal(t vtime.Time, rule int, groups [][]string) Event {
+	return Event{Time: t, Kind: EventHeal, Partition: &PartitionData{Rule: rule, Groups: groups}}
 }

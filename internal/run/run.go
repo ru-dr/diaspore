@@ -10,6 +10,7 @@ import (
 	"github.com/ru-dr/diaspore/internal/capitulum"
 	"github.com/ru-dr/diaspore/internal/check"
 	"github.com/ru-dr/diaspore/internal/config"
+	"github.com/ru-dr/diaspore/internal/faults"
 	"github.com/ru-dr/diaspore/internal/floret"
 	"github.com/ru-dr/diaspore/internal/lockstep"
 	"github.com/ru-dr/diaspore/internal/network"
@@ -59,6 +60,11 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	sched, err := plan(cfg, seeds)
+	if err != nil {
+		return Result{}, err
+	}
+	net.SetCut(sched.Cut)
 	argv := cfg.Argv()
 	launch := func(name string) (capitulum.Node, error) {
 		fc := floret.Config{Name: name, Command: argv, Dir: cfg.Dir, Timeout: cfg.Nodes.Timeout}
@@ -100,8 +106,20 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 
 	limit := vtime.Time(cfg.Run.Duration)
 	loop := sim.New(limit)
+	events := make([]sim.Event, 0, len(c.Names())+2*len(sched.Crashes)+2*len(sched.Splits))
 	for _, n := range c.Names() {
-		if err := loop.Schedule(sim.NewStart(0, n)); err != nil {
+		events = append(events, sim.NewStart(0, n))
+	}
+	// The whole fault schedule goes in before the run starts, so at any time it comes before the florets' own events.
+	for _, cr := range sched.Crashes {
+		events = append(events, sim.NewCrash(cr.At, cr.Node), sim.NewStart(cr.Restart, cr.Node))
+	}
+	for _, sp := range sched.Splits {
+		events = append(events, sim.NewPartition(sp.At, sp.Rule, sp.Groups), sim.NewHeal(sp.Heal, sp.Rule, sp.Groups))
+	}
+	for _, ev := range events {
+		if err := loop.Schedule(ev); err != nil {
+			c.Close()
 			return Result{}, err
 		}
 	}
@@ -150,11 +168,6 @@ func supported(cfg *config.Config) error {
 			return fmt.Errorf("run: checkers[%d]: %s is %w (CP21)", i, name, ErrNotBuilt)
 		}
 	}
-	for i, f := range cfg.Faults {
-		if f.Fault == config.FaultCrash {
-			return fmt.Errorf("run: faults[%d]: crash schedules are %w (CP15)", i, ErrNotBuilt)
-		}
-	}
 	return nil
 }
 
@@ -162,12 +175,34 @@ func span(r config.Range) network.Span {
 	return network.Span{Min: vtime.Time(r.Min), Max: vtime.Time(r.Max)}
 }
 
+func fspan(r *config.Range) faults.Span {
+	return faults.Span{Min: vtime.Time(r.Min), Max: vtime.Time(r.Max)}
+}
+
+// plan draws the crash and partition schedule from the seed (CP15, ADR 0026).
+func plan(cfg *config.Config, seeds *seed.Source) (faults.Schedule, error) {
+	var crashes []faults.CrashRule
+	var parts []faults.PartitionRule
+	for i, f := range cfg.Faults {
+		switch f.Fault {
+		case config.FaultCrash:
+			crashes = append(crashes, faults.CrashRule{Rule: i, Every: fspan(f.Every), RestartAfter: fspan(f.RestartAfter), Nodes: f.Nodes})
+		case config.FaultPartition:
+			parts = append(parts, faults.PartitionRule{Rule: i, Every: fspan(f.Every), HealAfter: fspan(f.HealAfter), Groups: f.Groups})
+		}
+	}
+	return faults.Plan(seeds, cfg.NodeNames(), vtime.Time(cfg.Run.Duration), crashes, parts)
+}
+
 // rules turns the message faults in the config into network rules. A delay with no chance always fires.
-// Trace lines name a rule by its network position, which equals its config position only while every fault
-// is a message fault; CP15 must keep the two in step when crash rules are allowed.
-func rules(faults []config.Fault) []network.Rule {
+// A crash or partition rule gets an empty placeholder, so every trace line names a rule by its config position.
+func rules(fs []config.Fault) []network.Rule {
 	var out []network.Rule
-	for _, f := range faults {
+	for _, f := range fs {
+		if f.Fault == config.FaultCrash || f.Fault == config.FaultPartition {
+			out = append(out, network.Rule{})
+			continue
+		}
 		r := network.Rule{Fault: f.Fault, From: f.From, To: f.To, Chance: 1}
 		if f.Chance != nil {
 			r.Chance = *f.Chance

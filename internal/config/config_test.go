@@ -88,7 +88,7 @@ func TestUnknownFieldsRejected(t *testing.T) {
 	wantErr(t, minimal+"seed: 4\n", "diaspore.yaml:7:1: seed: unknown field; the file takes version, nodes, network, workload, faults, checkers, or run")
 	wantErr(t, strings.Replace(minimal, "count: 3", "cuont: 3", 1), "diaspore.yaml:3:3: nodes.cuont: unknown field; nodes takes count, command, or timeout")
 	wantErr(t, minimal+"faults:\n  - fault: drop\n    amount: 5ms\n", "faults[0].amount: unknown field; faults[0] takes fault, chance, from, or to")
-	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    chance: 0.5\n", "faults[0].chance: unknown field; faults[0] takes fault, every, or restart_after")
+	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    chance: 0.5\n", "faults[0].chance: unknown field; faults[0] takes fault, every, restart_after, or nodes")
 }
 
 // TestBadDurationRejected is the build guide's third CP13 check.
@@ -125,7 +125,7 @@ run:
 `
 	wantErr(t, src,
 		"3:10: nodes.count: must be at least 1",
-		`6:12: faults[0].fault: "dorp" is not a fault; use delay, drop, duplicate, or crash`,
+		`6:12: faults[0].fault: "dorp" is not a fault; use delay, drop, duplicate, crash, or partition`,
 		"8:26: checkers[1]: acked-writes is listed twice",
 		`11:13: run.duration: "5 seconds" is not a duration`,
 	)
@@ -147,6 +147,45 @@ func TestFaults(t *testing.T) {
 	if !reflect.DeepEqual(c.Faults, want) {
 		t.Fatalf("faults = %+v, want %+v", c.Faults, want)
 	}
+}
+
+// TestCrashNodesAndPartition: the fields CP15 adds (ADR 0026).
+func TestCrashNodesAndPartition(t *testing.T) {
+	src := minimal + `faults:
+  - fault: crash
+    every: 5s-20s
+    restart_after: 1s
+    nodes: n1
+  - fault: partition
+    every: 10s-30s
+    heal_after: 2s-5s
+    groups: [[n1], [n2, n3]]
+  - fault: partition
+    every: 1m
+    heal_after: 1s
+`
+	c, err := Parse([]byte(src), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Fault{
+		{Fault: FaultCrash, Every: &Range{5_000_000, 20_000_000}, RestartAfter: &Range{1_000_000, 1_000_000}, Nodes: []string{"n1"}},
+		{Fault: FaultPartition, Every: &Range{10_000_000, 30_000_000}, HealAfter: &Range{2_000_000, 5_000_000}, Groups: [][]string{{"n1"}, {"n2", "n3"}}},
+		{Fault: FaultPartition, Every: &Range{60_000_000, 60_000_000}, HealAfter: &Range{1_000_000, 1_000_000}},
+	}
+	if !reflect.DeepEqual(c.Faults, want) {
+		t.Fatalf("faults = %+v\nwant %+v", c.Faults, want)
+	}
+
+	part := minimal + "faults:\n  - fault: partition\n    every: 10s\n    heal_after: 1s\n"
+	wantErr(t, part+"    groups: [[n1, n2, n3]]\n", "faults[0].groups: must list at least two groups")
+	wantErr(t, part+"    groups: [[n1, n2], [n2, n3]]\n", "faults[0].groups[1]: n2 is listed more than once")
+	wantErr(t, part+"    groups: [[n1], [n4]]\n", `faults[0].groups[1][0]: "n4" is not a node`)
+	wantErr(t, strings.Replace(part, "heal_after: 1s", "heal_after: 0s", 1), "faults[0].heal_after: must start above 0")
+	wantErr(t, strings.Replace(part, "    heal_after: 1s\n", "", 1), "faults[0].heal_after: is required")
+	wantErr(t, strings.Replace(part, "count: 3", "count: 1", 1), "faults[0]: a partition needs at least 2 nodes")
+	wantErr(t, part+"    chance: 0.5\n", "faults[0] takes fault, every, heal_after, or groups")
+	wantErr(t, minimal+"faults:\n  - fault: crash\n    every: 5s\n    restart_after: 1s\n    nodes: [n9]\n", `faults[0].nodes[0]: "n9" is not a node`)
 }
 
 func TestCheckersAndWorkload(t *testing.T) {

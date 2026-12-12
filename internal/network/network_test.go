@@ -231,6 +231,28 @@ func TestAddingRuleKeepsEarlierDraws(t *testing.T) {
 	}
 }
 
+// TestCutSendIsLost: a send the Cutter cuts never arrives, writes one cut line naming the rule, and runs no other rule.
+func TestCutSendIsLost(t *testing.T) {
+	n := newNet(t, 4, Span{10, 10}, Rule{Fault: trace.KindDuplicate, Chance: 1})
+	n.SetCut(func(now vtime.Time, from, to string) (int, bool) { return 2, now < 100 && from == "n1" })
+	evs, lines := n.Route(50, "n1", ping)
+	if len(evs) != 0 || len(lines) != 1 || lines[0].Kind != trace.KindCut || *lines[0].Rule != 2 || lines[0].Node != "n2" || lines[0].From != "n1" {
+		t.Fatalf("want one cut line for rule 2 and no arrivals, got %+v %+v", evs, lines)
+	}
+	if evs, _ := n.Route(100, "n1", ping); len(evs) != 2 {
+		t.Fatalf("after the cut ends the send should flow and be duplicated, got %+v", evs)
+	}
+}
+
+// TestPlaceholderKeepsConfigIndex: a Rule with no Fault holds a crash or partition rule's place, so the
+// message rule after it keeps its config index in the trace.
+func TestPlaceholderKeepsConfigIndex(t *testing.T) {
+	n := newNet(t, 1, Span{}, Rule{}, Rule{Fault: trace.KindDrop, Chance: 1})
+	if _, lines := n.Route(0, "n1", ping); len(lines) != 1 || *lines[0].Rule != 1 {
+		t.Fatalf("the drop is faults[1], got %+v", lines)
+	}
+}
+
 func TestNewRejectsBadRules(t *testing.T) {
 	src := seed.NewSource(1)
 	for _, c := range []struct {
