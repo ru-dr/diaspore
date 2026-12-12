@@ -224,3 +224,30 @@ func TestStaleReadsBug(t *testing.T) {
 		})
 	}
 }
+
+// TestLateDuplicatePutSkipped checks a put delivered twice is applied once. The copy of req 1 arrives after
+// req 2 has overwritten x, so applying it again would bring back the old value. The primary remembers the
+// last put per client in store, so it also skips the copy after a crash and restart.
+func TestLateDuplicatePutSkipped(t *testing.T) {
+	for _, crash := range []bool{false, true} {
+		t.Run(fmt.Sprintf("crash=%v", crash), func(t *testing.T) {
+			events := []sim.Event{
+				put(10, "n1", 1, "x", "a"),
+				put(10_000, "n1", 2, "x", "b"),
+				put(20_000, "n1", 1, "x", "a"), // the late copy, straight to the primary
+				put(21_000, "n2", 1, "x", "a"), // and one through a follower
+				get(30_000, "n1", 3, "x"),
+			}
+			if crash {
+				events = append(events, sim.NewCrash(15_000, "n1"), sim.NewStart(16_000, "n1"))
+			}
+			got := cluster(t, bugNone, events...)
+			if got[1].Op != "put_ok" || got[2].Op != "put_ok" {
+				t.Fatalf("puts: got %+v and %+v, want put_ok for both", got[1], got[2])
+			}
+			if r := got[3]; r.Op != "get_ok" || value(r) != "b" {
+				t.Fatalf("get after the late copy: got %s %s, want get_ok b", r.Op, value(r))
+			}
+		})
+	}
+}

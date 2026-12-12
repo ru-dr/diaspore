@@ -23,6 +23,8 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
+	"strings"
 )
 
 // The values -bug accepts.
@@ -31,6 +33,10 @@ const (
 	bugStaleReads = "stale-reads"
 	bugNone       = "none"
 )
+
+// reqPrefix starts the store keys that hold the last put applied for each client, such as _req/c1.
+// Client keys must not start with it.
+const reqPrefix = "_req/"
 
 // flushAfter is how long the buggy primary keeps a write in memory before saving it, in microseconds.
 const flushAfter = 50_000
@@ -103,6 +109,7 @@ type node struct {
 	dirty    map[string]string           // buggy primary: writes not yet saved
 	flushing bool                        // buggy primary: the flush timer is pending
 	pending  map[waiting]map[string]bool // primary: puts not yet answered, and the followers that stored each
+	lastReq  map[string]uint64           // primary: the req of the last put applied for each client
 }
 
 func main() {
@@ -191,12 +198,17 @@ func (n *node) init(ev event) {
 		data:    map[string]string{},
 		dirty:   map[string]string{},
 		pending: map[waiting]map[string]bool{},
+		lastReq: map[string]uint64{},
 	}
 	for _, p := range ev.Peers {
 		n.peers[p] = true
 	}
 	for k, v := range ev.Stored {
-		n.data[k] = v
+		if client, ok := strings.CutPrefix(k, reqPrefix); ok {
+			n.lastReq[client], _ = strconv.ParseUint(v, 10, 64)
+		} else {
+			n.data[k] = v
+		}
 	}
 }
 
@@ -230,6 +242,13 @@ func (n *node) serveRequest(r *reply, client string, q request) {
 			r.Send = append(r.Send, send{To: client, Body: errorBody(q.Req, "put without a value")})
 			return
 		}
+		// Clients number their requests upward and send one at a time (ADR 0021, ADR 0022), so a put
+		// numbered no higher than the last one applied is a duplicate or a late copy. Applying it again
+		// could overwrite a newer write, so it is skipped without an answer.
+		if q.Req <= n.lastReq[client] {
+			return
+		}
+		n.lastReq[client] = q.Req
 		n.put(r, client, q.Req, q.Key, *q.Value)
 	default:
 		r.Send = append(r.Send, send{To: client, Body: errorBody(q.Req, "unknown op")})
@@ -238,11 +257,13 @@ func (n *node) serveRequest(r *reply, client string, q request) {
 
 func (n *node) put(r *reply, client string, req uint64, key, value string) {
 	n.data[key] = value
+	last := strconv.FormatUint(req, 10)
 	if n.bug != bugFlush {
-		r.Store = map[string]*string{key: &value}
+		r.Store = map[string]*string{key: &value, reqPrefix + client: &last}
 	} else {
 		// The flush bug: the write sits in memory until the flush timer fires.
 		n.dirty[key] = value
+		n.dirty[reqPrefix+client] = last
 		if !n.flushing {
 			n.flushing = true
 			r.SetTimers = append(r.SetTimers, timer{ID: "flush", After: flushAfter})

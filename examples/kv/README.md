@@ -8,16 +8,17 @@ The target Diaspore is meant to find bugs in. It is a three-node key-value store
 - A client can send to any node. A node that is not the primary forwards the request to the primary, and the primary answers the client directly.
 - The primary applies a put, sends `replicate` to each follower, and answers `put_ok` once a majority of nodes hold the write, counting itself: one follower out of three. Followers save the write to `store` before they confirm.
 - The primary answers every `get` from its own copy.
+- The primary applies each put once. Clients number their requests upward and send one at a time, so a put numbered no higher than the last one applied for that client is a duplicate or a late copy, and the primary skips it. The last number per client is saved in `store` under `_req/<client>`, so a crash does not forget it. Client keys must not start with `_req/`.
 
 ## The planted bugs
 
 Pick one with `-bug`. Only one is ever on.
 
-| `-bug` | What is wrong | What it takes to show | What catches it |
-|---|---|---|---|
-| `flush` (default) | The primary acks writes it has not saved yet | A primary crash within 50 ms of an ack | acked-writes (CP18) |
-| `stale-reads` | Followers answer gets from their own copy | A slow `replicate` to the follower a client reads from | linearizability (CP21) |
-| `none` | Nothing planted | | Both checkers pass |
+| `-bug` | What is wrong | What it takes to show |
+|---|---|---|
+| `flush` (default) | The primary acks writes it has not saved yet | A primary crash within 50 ms of an ack |
+| `stale-reads` | Followers answer gets from their own copy | A slow `replicate` to the follower a client reads from |
+| `none` | Nothing planted | |
 
 ### flush: lost acked writes
 
@@ -25,7 +26,7 @@ The primary keeps new writes in memory and saves them to `store` only when its `
 
 ### stale-reads: reads from a replica that is behind
 
-A follower answers a get from its own copy and does not forward it. The primary acks a put once one follower confirms, so the other follower may not have the write yet. A client that hears `put_ok` and then reads from that follower gets the old value. No write is ever lost, so acked-writes passes. Only linearizability sees that the read came after the ack and still missed it.
+A follower answers a get from its own copy and does not forward it. The primary acks a put once one follower confirms, so the other follower may not have the write yet. A client that hears `put_ok` and then reads from that follower gets the old value. No write is ever lost: the follower gets it a moment later, so the read is only late.
 
 It needs no crash. It needs one `replicate` to be slower than the round trip to the other follower plus the client's next request. With 1-20 ms delays on every message that almost never happens. With one message in ten delayed 50-150 ms it happens in a few seeds.
 
@@ -53,7 +54,7 @@ cd ../..
 diaspore run -config examples/kv/diaspore.yaml -seed 1
 ```
 
-The config has no crashes yet: crash schedules are CP15, and the checkers are CP18 and CP21. The config shows the lines to uncomment once they exist.
+The config has no crashes or checkers yet, since `diaspore run` refuses both until they are built. It shows the lines to uncomment once they exist.
 
 ## Tests
 

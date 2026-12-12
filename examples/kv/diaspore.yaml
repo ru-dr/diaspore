@@ -12,8 +12,8 @@ workload:
   type: kv
   clients: 3
   ops: 200
-# The planted bug needs a crash to show. Uncomment these once crash schedules (CP15) and the
-# acked-writes checker (CP18) are built; until then diaspore run refuses them.
+# The flush bug needs a crash to show. Uncomment these once crash schedules (CP15) and the
+# checker (CP18) are built; until then diaspore run refuses them.
 # faults:
 #   - fault: crash
 #     every: 1s-5s

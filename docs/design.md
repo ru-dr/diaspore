@@ -203,8 +203,8 @@ not claim it.
 ## 14. The example system
 
 - A replicated key-value floret in Go. It speaks the raw protocol with no SDK, and it has two planted
-  bugs, picked with a flag, that show up only under unlucky timing: lost acked writes after a crash, caught
-  by acked-writes, and stale reads from a slow replica, caught by linearizability (ADR 0023).
+  bugs, picked with a flag, that show up only under unlucky timing: lost acked writes after a crash, and
+  stale reads from a slow replica (ADR 0023).
 - One small floret in a second language, to prove the protocol works outside Go.
 
 ---
