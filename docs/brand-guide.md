@@ -36,8 +36,8 @@ Descriptor: **Deterministic simulation and failure search for distributed system
 
 | File | Use |
 |---|---|
-| [`banner.svg`](assets/banner.svg) | README header for light themes. White rounded card with a faint border, 1800×340. |
-| [`banner-dark.svg`](assets/banner-dark.svg) | README header for dark themes. Near-black card, brighter seed, light wordmark. |
+| [`banner.svg`](assets/banner.svg) | README header for light themes. White square card with a faint border, 1800×340, the mark set in mosaic cells. |
+| [`banner-dark.svg`](assets/banner-dark.svg) | README header for dark themes. Near-black square card, mosaic mark with no Ink cells, light wordmark. |
 | [`logo-lockup.svg`](assets/logo-lockup.svg) | Mark plus wordmark on white, 16:9. Slides, covers. |
 | [`logo-lockup-color.svg`](assets/logo-lockup-color.svg) | Lockup, transparent, color seed and dark wordmark. Light backgrounds. |
 | [`logo-lockup-color-dark.svg`](assets/logo-lockup-color-dark.svg) | Lockup, transparent, brighter seed and light wordmark. Dark backgrounds. |
@@ -116,7 +116,10 @@ stalk one line.
 
 ### Banner
 
-- Corner radius is 14 on the 1800px-wide artboard, about 7px at README width.
+- Square corners, to match the site.
+- The mark is set in the site's mosaic style: square cells half a mark row on a side, coloured
+  from the hero's ramps (`site/lib/mosaic-mark.ts`). Regenerate both banners with `npm run banner` in
+  `site/` after the mark changes; the script only rewrites the mark group.
 - GitHub renders the README column about 888px wide. The 5.3:1 ratio keeps the banner near
   170px tall there.
 - Alignment follows the rule below.
