@@ -243,6 +243,7 @@ diaspore/
 │   ├── trace/trace.go               CP5
 │   ├── network/network.go           CP6, and the CP14 message faults (ADR 0018)
 │   ├── run/run.go                   CP13, runs one seed for every command (ADR 0019)
+│   ├── metrics/                     CP25a times one run, CP25b a sweep (ADR 0015, ADR 0027)
 │   ├── protocol/protocol.go         CP7
 │   ├── floret/process.go            CP8
 │   ├── lockstep/lockstep.go         CP9, the handler the loop calls

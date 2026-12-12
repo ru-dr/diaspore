@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/ru-dr/diaspore/internal/config"
+	"github.com/ru-dr/diaspore/internal/sim"
 	"github.com/ru-dr/diaspore/internal/trace"
 	"github.com/ru-dr/diaspore/internal/workload"
 )
@@ -204,6 +205,28 @@ func TestFaultScheduleSameHash(t *testing.T) {
 	}
 	if hash(12) == a {
 		t.Fatal("seeds 11 and 12 gave the same trace")
+	}
+}
+
+// TestWrapSeesEveryEvent: Options.Wrap gets the handler, so a sweep can time a run without changing it (CP25b).
+func TestWrapSeesEveryEvent(t *testing.T) {
+	cfg := ringConfig(t, "")
+	plain, err := Seed(cfg, 3, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	wrapped, err := Seed(cfg, 3, Options{Wrap: func(h sim.Handler) sim.Handler {
+		return func(s *sim.Sim, ev sim.Event) error {
+			seen++
+			return h(s, ev)
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen != plain.Sim.Steps || wrapped.TraceHash != plain.TraceHash {
+		t.Fatalf("wrap saw %d of %d events, hashes %s and %s", seen, plain.Sim.Steps, wrapped.TraceHash, plain.TraceHash)
 	}
 }
 

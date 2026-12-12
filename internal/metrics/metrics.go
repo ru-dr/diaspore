@@ -1,4 +1,5 @@
-// Package metrics measures a run in real time, outside the simulation (CP25a, ADR 0015).
+// Package metrics measures runs in real time, outside the simulation: one run (CP25a, ADR 0015) and
+// a sweep of many seeds across workers (CP25b, ADR 0027).
 package metrics
 
 import (
@@ -22,7 +23,28 @@ type Recorder struct {
 // Wrap times every call to h and returns the timed handler and the recorder that holds the timings.
 func Wrap(h sim.Handler) (sim.Handler, *Recorder) {
 	r := &Recorder{byKind: map[sim.EventKind][]time.Duration{}}
-	timed := func(s *sim.Sim, ev sim.Event) error {
+	return r.wrap(h), r
+}
+
+// Hook returns a wrapper to pass as run.Options.Wrap and the recorder it fills, for timing a run inside run.Seed (CP25b).
+func Hook() (func(sim.Handler) sim.Handler, *Recorder) {
+	r := &Recorder{byKind: map[sim.EventKind][]time.Duration{}}
+	return r.wrap, r
+}
+
+// Busy is the total time spent inside the handler: a run's floret wait.
+func (r *Recorder) Busy() time.Duration {
+	var total time.Duration
+	for _, ds := range r.byKind {
+		for _, d := range ds {
+			total += d
+		}
+	}
+	return total
+}
+
+func (r *Recorder) wrap(h sim.Handler) sim.Handler {
+	return func(s *sim.Sim, ev sim.Event) error {
 		start := time.Now()
 		if r.first.IsZero() {
 			r.first = start
@@ -32,7 +54,6 @@ func Wrap(h sim.Handler) (sim.Handler, *Recorder) {
 		r.byKind[ev.Kind] = append(r.byKind[ev.Kind], r.last.Sub(start))
 		return err
 	}
-	return timed, r
 }
 
 // Latency summarizes how long one kind of event took, in microseconds.
@@ -93,8 +114,8 @@ func summarize(ds []time.Duration) Latency {
 	}
 }
 
-// WriteJSON saves a summary as indented JSON, creating the folder if needed.
-func WriteJSON(path string, s Summary) error {
+// WriteJSON saves a Summary or a SweepSummary as indented JSON, creating the folder if needed.
+func WriteJSON(path string, s any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
