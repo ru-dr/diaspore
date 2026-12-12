@@ -42,6 +42,13 @@ func TestConstructorsSetOnlyTheirFields(t *testing.T) {
 		{NewClientTimeout(50, "c1", 7),
 			Event{Time: 50, Kind: EventClientTimeout, Node: "c1", ClientTimeout: ClientTimeoutData{Req: 7}}},
 	}
+	p := NewPartition(50, 2, [][]string{{"n1"}, {"n2"}})
+	if p.Kind != EventPartition || p.Time != 50 || p.Node != "" || p.Partition.Rule != 2 || len(p.Partition.Groups) != 2 {
+		t.Errorf("NewPartition = %+v", p)
+	}
+	if h := NewHeal(60, 2, nil); h.Kind != EventHeal || h.Partition.Rule != 2 {
+		t.Errorf("NewHeal = %+v", h)
+	}
 	for _, c := range cases {
 		if c.got != c.want {
 			t.Errorf("got %+v, want %+v", c.got, c.want)
@@ -56,6 +63,8 @@ func TestEventKindString(t *testing.T) {
 		EventCrash:         "crash",
 		EventStart:         "start",
 		EventClientTimeout: "client-timeout",
+		EventPartition:     "partition",
+		EventHeal:          "heal",
 		0:                  "EventKind(0)",
 		99:                 "EventKind(99)",
 	}

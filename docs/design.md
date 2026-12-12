@@ -95,6 +95,8 @@ added in Go later.
 
 Reordering needs no fault of its own: every message draws its own delay, so a later message can overtake an earlier one (ADR 0018).
 
+Crashes and partitions are planned from the seed before the run starts. A message that crosses a partition is dropped, not held until it heals (ADR 0026).
+
 ---
 
 ## 7. Crashes and storage
@@ -249,9 +251,7 @@ diaspore/
 │   │   ├── timers.go                CP10
 │   │   └── storage.go               CP11
 │   ├── config/config.go             CP13
-│   ├── faults/
-│   │   ├── crash.go                 CP15
-│   │   └── partition.go             CP15
+│   ├── faults/faults.go             CP15, the seeded crash and partition schedule (ADR 0026)
 │   ├── workload/
 │   │   ├── clients.go               CP16
 │   │   └── history.go               CP16

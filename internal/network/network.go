@@ -1,4 +1,5 @@
-// Package network is the simulated network: it decides when, and whether, each send arrives (CP6, CP14, ADR 0018).
+// Package network is the simulated network: it decides when, and whether, each send arrives (CP6, CP14, ADR 0018),
+// and stops sends that cross a partition (CP15, ADR 0026).
 // It holds a base delay range and the message fault rules, and draws every choice from the run's seed.
 package network
 
@@ -28,11 +29,16 @@ type Rule struct {
 	Amount Span // delay only: the extra delay added when it fires
 }
 
+// Cutter reports whether a send from one node to another at time now crosses a partition, and the rule
+// that cut it. faults.Schedule.Cut is the real one (CP15).
+type Cutter func(now vtime.Time, from, to string) (rule int, cut bool)
+
 // Network routes sends. Pass its Route method to lockstep as the Router.
 type Network struct {
 	base  Span
 	delay *rand.Rand
 	rules []rule
+	cut   Cutter
 }
 
 type rule struct {
@@ -42,13 +48,17 @@ type rule struct {
 }
 
 // New makes a network with base delay range base. Each rule draws from its own stream, network/rule/<index>,
-// so adding a rule at the end never changes what the earlier ones do.
+// so adding a rule at the end never changes what the earlier ones do. A Rule with no Fault holds the place of
+// a crash or partition rule, so every message rule keeps its config index (ADR 0026).
 func New(seeds *seed.Source, base Span, rules []Rule) (*Network, error) {
 	if err := checkSpan(base); err != nil {
 		return nil, fmt.Errorf("network: base delay: %w", err)
 	}
 	n := &Network{base: base, delay: seeds.Stream("network/delay")}
 	for i, r := range rules {
+		if r.Fault == "" {
+			continue
+		}
 		switch r.Fault {
 		case trace.KindDelay:
 			if err := checkSpan(r.Amount); err != nil {
@@ -66,6 +76,11 @@ func New(seeds *seed.Source, base Span, rules []Rule) (*Network, error) {
 	return n, nil
 }
 
+// SetCut makes the network ask c about every send first. A cut send is lost and draws nothing from the seed.
+func (n *Network) SetCut(c Cutter) {
+	n.cut = c
+}
+
 // Route decides what happens to one send at time now. It returns a message event for every copy that
 // arrives and a trace line for every fault that fired, without Step, which the caller fills in.
 //
@@ -73,6 +88,11 @@ func New(seeds *seed.Source, base Span, rules []Rule) (*Network, error) {
 // delay adds to its delay, and duplicate adds a copy with its own base delay, which only later rules see.
 // A matching rule draws once per copy whether it fires or not, so its stream stays in step.
 func (n *Network) Route(now vtime.Time, from string, s protocol.Send) ([]sim.Event, []trace.Line) {
+	if n.cut != nil {
+		if rule, cut := n.cut(now, from, s.To); cut {
+			return nil, []trace.Line{n.line(trace.KindCut, rule, now, from, s, nil)}
+		}
+	}
 	copies := []vtime.Time{draw(n.delay, n.base)}
 	var lines []trace.Line
 	for i := range n.rules {

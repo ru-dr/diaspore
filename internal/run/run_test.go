@@ -122,11 +122,88 @@ func TestDropStopsTheRing(t *testing.T) {
 func TestRefusesWhatIsNotBuilt(t *testing.T) {
 	for name, extra := range map[string]string{
 		"linearizability": "workload: {type: kv, clients: 1, ops: 1}\ncheckers: [linearizability]\n",
-		"crash":           "faults:\n  - fault: crash\n    every: 1s\n    restart_after: 1s\n",
 	} {
 		if _, err := Seed(ringConfig(t, extra), 1, Options{}); !errors.Is(err, ErrNotBuilt) {
 			t.Errorf("%s: want ErrNotBuilt, got %v", name, err)
 		}
+	}
+}
+
+// TestCrashScheduleRuns: crash rules crash and restart florets on the seeded schedule, each crash in the trace (CP15).
+func TestCrashScheduleRuns(t *testing.T) {
+	cfg := ringConfig(t, "network:\n  delay: 1ms-20ms\nfaults:\n  - fault: crash\n    every: 50ms-100ms\n    restart_after: 10ms\n    nodes: n1\n")
+	var buf bytes.Buffer
+	res, err := Seed(cfg, 5, Options{Trace: trace.New(&buf)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	crashes := strings.Count(buf.String(), `"kind":"crash"`)
+	if res.Stats.Crashes < 50 || crashes != res.Stats.Crashes {
+		t.Fatalf("10s of 50-100ms gaps should crash n1 many times, each in the trace: stats %+v, %d crash lines", res.Stats, crashes)
+	}
+	// Every crash restarts 10ms later, except perhaps the last, if that falls after the run ends.
+	if restarts := res.Stats.Starts - 3; restarts != res.Stats.Crashes && restarts != res.Stats.Crashes-1 {
+		t.Fatalf("%d crashes but %d restarts", res.Stats.Crashes, restarts)
+	}
+	if strings.Count(buf.String(), `"node":"n2","event":{"type":"init"`) != 1 {
+		t.Fatal("only n1 may crash, so n2 starts exactly once")
+	}
+}
+
+// TestPartitionCutsTheRing: n1 is cut off from 1ms, so n3's send back to n1 is lost and the ring stops (CP15).
+func TestPartitionCutsTheRing(t *testing.T) {
+	cfg := ringConfig(t, "network:\n  delay: 1ms\nfaults:\n  - fault: partition\n    every: 1ms\n    heal_after: 1s\n    groups: [[n1], [n2, n3]]\n")
+	var buf bytes.Buffer
+	res, err := Seed(cfg, 3, Options{Trace: trace.New(&buf)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// n1 sends at 1us, before the cut, so n2 gets hop 1 and n3 gets hop 2; n3's send to n1 at 2001us is cut.
+	if res.Stats.Messages != 2 || res.Stats.Partitions == 0 {
+		t.Fatalf("want 2 delivered messages and a partition, got %+v", res.Stats)
+	}
+	for _, want := range []string{
+		`{"kind":"partition","step":`,
+		`"time":1000,"node":"","rule":0,"groups":[["n1"],["n2","n3"]]}`,
+		`"kind":"cut","step":`,
+		`"time":2001,"node":"n1","from":"n3","rule":0,`,
+		`{"kind":"heal","step":`,
+		`"time":1001000,"node":"","rule":0,`,
+	} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("trace is missing %s\n%s", want, buf.String())
+		}
+	}
+}
+
+// TestRuleIndexIsConfigIndex: a message rule after a crash rule keeps its config index in the trace (ADR 0018, ADR 0026).
+func TestRuleIndexIsConfigIndex(t *testing.T) {
+	cfg := ringConfig(t, "faults:\n  - fault: crash\n    every: 1h\n    restart_after: 1s\n  - fault: drop\n    chance: 1\n    from: n2\n")
+	var buf bytes.Buffer
+	if _, err := Seed(cfg, 9, Options{Trace: trace.New(&buf)}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"kind":"drop"`) || !strings.Contains(buf.String(), `"rule":1`) {
+		t.Fatalf("the drop is faults[1]:\n%s", buf.String())
+	}
+}
+
+// TestFaultScheduleSameHash: crashes and partitions keep one hash per seed through the whole stack.
+func TestFaultScheduleSameHash(t *testing.T) {
+	cfg := ringConfig(t, "network:\n  delay: 1ms-20ms\nfaults:\n  - fault: crash\n    every: 20ms-80ms\n    restart_after: 5ms-10ms\n  - fault: partition\n    every: 30ms-90ms\n    heal_after: 10ms-40ms\n")
+	hash := func(s uint64) string {
+		res, err := Seed(cfg, s, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.TraceHash
+	}
+	a := hash(11)
+	if b := hash(11); b != a {
+		t.Fatalf("the same seed hashed to %s and %s", a, b)
+	}
+	if hash(12) == a {
+		t.Fatal("seeds 11 and 12 gave the same trace")
 	}
 }
 
