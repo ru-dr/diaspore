@@ -1,9 +1,10 @@
 # Diaspore site
 
 The Diaspore website, live at <https://ru-dr.github.io/diaspore/>. For now it is a single
-landing page. The architecture map, the Atlas, is the
-`/atlas/` page ([`app/atlas`](app/atlas)): click a component to see what it takes, what it gives,
-and its code. Its content is in [`app/atlas/data.ts`](app/atlas/data.ts).
+landing page. The architecture diagram is the
+`/architecture/` page ([`app/architecture`](app/architecture)), linked from the nav, the hero and
+the footer: click a component to see what it takes, what it gives, and its code. Its content is in
+[`app/architecture/data.ts`](app/architecture/data.ts). The old `/atlas/` address shows the same page.
 
 Built with Next.js as a static export (`output: "export"`), so GitHub Pages serves plain files.
 

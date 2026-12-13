@@ -286,7 +286,7 @@ The full reference, including terms deliberately rejected, is in
 | [`docs/naming.md`](docs/naming.md) | Naming reference, including terms deliberately rejected |
 | [`docs/brand-guide.md`](docs/brand-guide.md) | Logo, color, gradient, and usage rules, with all brand assets |
 | [Site](https://ru-dr.github.io/diaspore/) ([`site`](site)) | The Diaspore website: a one-page overview, built with Next.js |
-| [Atlas](https://ru-dr.github.io/diaspore/atlas/) ([`site/app/atlas`](site/app/atlas)) | Architecture map of every component: inputs, outputs, connections, code, and examples |
+| [Architecture](https://ru-dr.github.io/diaspore/architecture/) ([`site/app/architecture`](site/app/architecture)) | Architecture map of every component: inputs, outputs, connections, code, and examples |
 
 ---
 

@@ -31,7 +31,7 @@
 [data-reveal="out"] { opacity: 0; transform: translateY(18px); filter: blur(6px); }
 
 
-/* Atlas dark theme (app/atlas). The page tokens are swapped inside the board only, so every
+/* Architecture page dark theme (app/architecture). The page tokens are swapped inside the board only, so every
    bg-*, text-* and border-* class follows. The rest of the site stays light. */
 .atlas-dark {
   --c-paper: #121211; --c-ink: #F5F4F0; --c-muted: #ADA99C; --c-faint: #8A867B; --c-line: #2C2B27; --c-card: #1A1A18; --c-fail: #FF9E8A;

@@ -16,9 +16,9 @@ One exception: **coral marks a failure** (the seed's base colour, the end of the
 used for non-text marks only (a dot, a filled square, a row tint or a bar) and never as text
 colour, because coral on white is below 4.5:1. Text beside it stays Ink.
 
-Light only: there is no dark theme and no theme switch, except on the Atlas (`/atlas/`).
+Light only: there is no dark theme and no theme switch, except on the architecture page (`/architecture/`, once called the Atlas).
 
-The Atlas has two exceptions. It has a light and dark switch (it follows the system until you pick one, and remembers your pick); the dark tokens are swapped inside the board only (`.atlas-dark` in `globals.css`). And each group of boxes takes one seed ramp, in the order a run flows: green for Setup, amber for the Diaspore core, violet for Florets and protocol, coral for Results. The colour sits in mosaic cells (a strip on each box, a pinch by each group and in the side panel), in the group frame and as a faint zone tint. Text stays Ink and muted.
+The architecture page has two exceptions. It has a light and dark switch (it follows the system until you pick one, and remembers your pick); the dark tokens are swapped inside the board only (`.atlas-dark` in `globals.css`). And each group of boxes takes one seed ramp, in the order a run flows: green for Setup, amber for the Diaspore core, violet for Florets and protocol, coral for Results. The colour sits in mosaic cells (a strip on each box, a pinch by each group and in the side panel), in the group frame and as a faint zone tint. Text stays Ink and muted.
 
 | Token | Value | Use |
 |---|---|---|
@@ -75,7 +75,7 @@ Ink check mark, a failure is a coral mark.
   headline sits on the print's open left side; on narrow screens it follows the print. The sound
   switch is a small square button in the print's top-right corner; there is no caption. The one
   hero button is GitHub. Above the lede a ruled tag reads "v0.1 · in active development", led
-  by a 6×4 pinch of the mosaic (one cell pulses); the FAQ and footer say v0.1 too. The Atlas is not linked from the landing page; it lives at `/atlas/`.
+  by a 6×4 pinch of the mosaic (one cell pulses); the FAQ and footer say v0.1 too. The architecture page (`/architecture/`) is linked from the nav, beside the GitHub button in the hero ("Architecture diagram", outlined), and in the footer.
 - Headlines on art (hero, closing) are set in halftone (`HalftoneTitle`): level rows of dots in
   Ink, Geist 500, dots just touching inside the letters, so they read clearly and stay dots. Dots near
   the pointer shrink and lean sideways, never up or down. The real text sits in the heading for
