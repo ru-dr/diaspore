@@ -18,4 +18,4 @@ CP23's goal is that a stranger can install Diaspore and watch a bug replay withi
 
 ## Consequences
 
-Nobody needs Go to try a release, and contributors need nothing but Go. Binaries are not signed, so macOS asks before running a downloaded one. The release workflow is untested until the first tag; a dry run with `goreleaser release --snapshot --clean` before tagging catches config mistakes. The quickstart builds the kv floret with Go, so a release-binary user still needs Go for the example; prebuilt example florets would remove that.
+Nobody needs Go to try a release, and contributors need nothing but Go. Binaries are not signed, so macOS asks before running a downloaded one. The release workflow first ran for v0.1.0 on December 13, 2026, and published the six archives and the checksums file; a dry run with `goreleaser release --snapshot --clean` before tagging catches config mistakes. The quickstart builds the kv floret with Go, so a release-binary user still needs Go for the example; prebuilt example florets would remove that.

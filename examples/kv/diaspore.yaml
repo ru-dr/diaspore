@@ -13,9 +13,10 @@ workload:
   clients: 3
   ops: 200
 # The flush bug needs the primary, n1, to crash within 50ms of an ack. The 200 requests take about
-# 3s, so a crash of n1 every 1s-4s lands in that window in about one seed in ten. Sweep for it:
+# 3s, so a crash of n1 every 1s-4s lands in that window in about one seed in eight. Sweep for it:
 #   diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500
-# The stale-reads bug needs only slow messages, like a delay rule with chance: 0.1 and amount: 50ms-150ms.
+# The stale-reads bug needs no crash: the base delay shows it in about a third of seeds, and a delay rule
+# with chance: 0.1 and amount: 50ms-150ms in almost all of them (experiments/REPORT.md, E1).
 faults:
   - fault: crash
     every: 1s-4s
