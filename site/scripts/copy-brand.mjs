@@ -9,8 +9,6 @@ const assets = join(site, "..", "docs", "assets");
 
 const copies = {
   "public/brand": ["favicon.svg", "favicon-32.png", "apple-touch-icon.png", "social-preview.png"],
-  // The Atlas is a plain static page; it loads its logo and favicon from atlas/assets.
-  "public/atlas/assets": ["favicon.svg", "logo-lockup-color.svg", "logo-lockup-color-dark.svg"],
 };
 
 for (const [dir, files] of Object.entries(copies)) {

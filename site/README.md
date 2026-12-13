@@ -1,8 +1,9 @@
 # Diaspore site
 
 The Diaspore website, live at <https://ru-dr.github.io/diaspore/>. For now it is a single
-landing page. The [Atlas](public/atlas) is served from the same site at
-`/atlas/`, but the landing page does not link to it.
+landing page. The architecture map, the Atlas, is the
+`/atlas/` page ([`app/atlas`](app/atlas)): click a component to see what it takes, what it gives,
+and its code. Its content is in [`app/atlas/data.ts`](app/atlas/data.ts).
 
 Built with Next.js as a static export (`output: "export"`), so GitHub Pages serves plain files.
 
