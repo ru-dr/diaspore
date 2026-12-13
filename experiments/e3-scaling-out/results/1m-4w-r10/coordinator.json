@@ -1,0 +1,32 @@
+{
+  "seeds": 5000,
+  "range_size": 10,
+  "wall_seconds": 88.96115808,
+  "seeds_per_sec": 56.20430430439828,
+  "leases": 500,
+  "reassigned": 0,
+  "duplicates": 0,
+  "hash_mismatches": [],
+  "lease_handling": {
+    "count": 507,
+    "mean_us": 1.8497692307692306,
+    "p50_us": 1.73,
+    "p95_us": 3.02,
+    "p99_us": 3.93,
+    "max_us": 16.22
+  },
+  "lease_rtt": {
+    "count": 500,
+    "mean_us": 329.11298,
+    "p50_us": 296.908,
+    "p95_us": 671.306,
+    "p99_us": 898.844,
+    "max_us": 1035.844
+  },
+  "leases_by_worker": {
+    "laptop-a/w1": 125,
+    "laptop-a/w2": 125,
+    "laptop-a/w3": 125,
+    "laptop-a/w4": 125
+  }
+}

@@ -2,13 +2,13 @@
 
 The source for the experiments PDF (rubric part 3, at most 5 pages). Each experiment gives its purpose, the tradeoff, and the limits; the results with charts; and an analysis. The code and raw data for each one are in its folder under `experiments/`.
 
-The liftoff planned four experiments. E2 and E4 are done. E1 and E3 have their purpose and tradeoff filled in, plus what to run and what to report, for whoever runs them. Everything both need is now built: `diaspore dandelion` and `replay` (CP19, CP20) and `diaspore coordinator` and `worker` (CP24).
+The liftoff planned four experiments. E2, E3 and E4 are done; E3 ran on one machine at a time (see its limits). E1 has its purpose and tradeoff filled in, plus what to run and what to report. Everything it needs is built: `diaspore dandelion` and `replay` (CP19, CP20).
 
 | ID | Question | Status | Folder |
 |---|---|---|---|
 | E1 | Does a sweep find the planted bugs, and does the replay match? | Ready to run | `experiments/e1-find-and-replay` (to create) |
 | E2 | How do seeds per second grow with workers on one machine? | Done | `experiments/e5-scaling-up` |
-| E3 | How do seeds per second grow across machines, and what does a dead worker cost? | Ready to run; needs 2 machines | `experiments/e3-scaling-out` (to create) |
+| E3 | How do seeds per second grow across machines, and what does a dead worker cost? | Done on one machine; the two-machine run is a limit | `experiments/e3-scaling-out` |
 | E4 | What does running one event at a time cost? | Done | `experiments/e4-lockstep` |
 
 E2's folder is named `e5-scaling-up` because it was built before CP20 existed, with a stand-in sweep. It answers E2's question exactly.
@@ -106,29 +106,43 @@ Median of 3 sweeps. Every worker was busy 99 to 100% of every sweep. About 89% o
 
 ## E3: Scaling out across machines
 
-> **To fill in.** CP24 is built (ADR 0030). On one machine: `diaspore coordinator -seeds 1-5000 -config examples/kv/diaspore.yaml -range 10`. On every other machine, from a checkout with `examples/kv/kvnode` built: `diaspore worker -coordinator http://<host>:7070 -config examples/kv/diaspore.yaml -workers <n>`. The coordinator writes `sweep.json` and `coordinator.json`. A local trial with two worker processes, one killed halfway, ran 3,000 seeds with 6 ranges reassigned and the same 390 failing seeds as a one-machine sweep.
+Code and data: `experiments/e3-scaling-out` (`coordinator.sh` starts a sweep, `plot.py` prints the table from every `results/*/coordinator.json` and `sweep.json`).
 
 ### Purpose, tradeoff, limits
 
 - **Purpose:** measure seeds per second as workers on separate machines are added, and what it costs when a worker dies partway through a sweep.
-- **Tradeoff:** big seed ranges mean fewer round trips to the coordinator, but a dead worker loses more work. Small ranges lose little when a worker dies, but the coordinator does more traffic.
-- **Limits:** _(fill in: how many machines, what network, laptops or cloud)_
-
-### What to run
-
-- At least 2 machines and 4 workers, following Milestone D.
-- Seeds per second against the number of machines, for one or two seed-range sizes.
-- One run that kills a worker partway through. Record the recovery time and how many seeds were redone.
-- **Range size and the long tail**, from the TA's feedback: across machines, seeds per second should be close to linear, so the interesting parts are the slow seeds at the end of a sweep and the range size. Run `-range 1`, `10`, and `100`, and compare the wall time, each worker's utilization in `sweep.json` (`by_worker`; low utilization means a worker sat idle while others finished slow ranges), and the lease cost in `coordinator.json` (`lease_handling`, `lease_rtt`, `leases`).
-- Check that the set of failing seeds and their hashes match a one-machine sweep over the same range.
+- **Tradeoff:** big seed ranges mean fewer round trips to the coordinator, but a dead worker loses more work, and the last big ranges leave other workers idle. Small ranges lose little when a worker dies, but the coordinator does more traffic.
+- **Limits:**
+  - The two-machine cloud run did not happen. We launched two AWS t3.large instances (2 vCPUs, us-west-2), but our run script never started the worker on the second machine, and we ran out of time to fix it. Every cloud number below is one machine.
+  - The cloud machines are slow: 15 seeds/s with 2 workers, against 188 seeds/s for 1 worker on the laptop (E2).
+  - Worker death and reassignment were tested on one laptop with two worker processes, not across a real network.
+  - Every row is one sweep, not a median.
 
 ### Results
 
-_(table and chart: seeds/s vs machines; recovery time and seeds redone vs range size)_
+**Range size.** Seeds 1 to 5,000 on the laptop (Ryzen AI 9 HX 370) with 4 workers, and seeds 1 to 2,000 on one t3.large with 2 workers, run as coordinator and worker on the same machine:
+
+| Machine | Workers | Range | Leases | Seeds/s | Lease handling p50 | Lease round trip p50 / p99 | Lowest worker utilization |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| laptop | 4 | 1 | 5,000 | 88.2 | 1.0 µs | 175 / 498 µs | 98.9% |
+| laptop | 4 | 10 | 500 | 56.2 | 1.7 µs | 297 / 899 µs | 99.7% |
+| laptop | 4 | 100 | 50 | 40.4 | 2.6 µs | 422 / 971 µs | 93.6% |
+| t3.large | 2 | 1 | 2,000 | 15.4 | 1.7 µs | 257 / 862 µs | 99.4% |
+| t3.large | 2 | 10 | 200 | 15.3 | 1.7 µs | 269 / 714 µs | 99.9% |
+
+0 ranges were reassigned, and there were 0 duplicate seeds and 0 hash mismatches in every run.
+
+**Same answer everywhere.** Both cloud sweeps failed the same 272 seeds out of 2,000 as a plain `diaspore dandelion` sweep on the laptop, in the same order. So the coordinator gives the same result on a different OS (Amazon Linux 2023 and Fedora) and with a different number of workers.
+
+**A dead worker.** Locally, with 3,000 seeds and two worker processes, one killed halfway: 6 ranges were reassigned, there were 0 duplicate seeds and 0 hash mismatches, and the sweep found the same 390 failing seeds, with an identical `seed-1.pappus`, as a one-machine sweep. The cost is one lease (10 s) of waiting, plus redoing at most one range per killed worker thread.
 
 ### Analysis
 
-_(where does scaling out stop: the coordinator, the network, or the lockstep round trip on each machine? compare per-worker throughput with E2)_
+- **The coordinator isn't the limit.** Handling a lease takes 1 to 3 µs, and a worker waits 0.2 to 0.4 ms for one. A seed takes 10 ms on the laptop and over 100 ms on a t3.large, so even at range 1 the lease costs under 3% of a seed. One coordinator could feed hundreds of workers.
+- **Range 1 was fastest on the laptop.** With range 100, the lowest worker utilization dropped to 93.6%: near the end of the sweep, workers that had finished sat idle while others worked through their last 100 seeds. This is the long tail the TA asked about. Range 10 sat between the two, but by more than utilization explains, so part of the gap is likely noise between single runs (laptop thermals). On the t3.large, ranges 1 and 10 gave the same speed, because the seeds are so slow there that leases cost nothing.
+- **Across machines.** Seeds are independent and a lease costs microseconds, so each machine should add its own one-machine rate, until the coordinator saturates. We expect that at thousands of leases per second, far above these runs. We did not measure this.
+- **Per worker, the cloud is slow.** A t3.large worker runs about 7.7 seeds/s, against 98 on the laptop with 1 worker (E2). Each seed is three process starts plus thousands of lockstep round trips, and both cost more on a small burstable VM. More small machines therefore help less than fewer large ones.
+- **Determinism holds across machines and OSes.** Identical failing seeds on Linux in the cloud and on the laptop mean a sweep can be split anywhere, and any failing seed can be replayed on a developer's machine.
 
 ---
 

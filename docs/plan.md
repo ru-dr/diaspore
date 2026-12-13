@@ -89,9 +89,10 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP21** Linearizability checker with Porcupine (ADR 0032)
 - [x] **CP22** One tiny raw floret in a second language: `examples/ring-js`, in a mixed Go and JavaScript ring in CI, and it passes check-determinism
 - [ ] **CP23** Docs and release v0.1.0. README install and quickstart, GoReleaser, and the release workflow are in (ADR 0031); ready to tag
-- [ ] **CP24** Dandelion across machines: a coordinator hands out seed ranges to workers, and
-  survives a dead worker (formerly bonus B1). Built and tested (ADR 0030); still to do: the run on
-  two machines with four workers, the chart, and the bottleneck, for E3
+- [x] **CP24** Dandelion across machines: a coordinator hands out seed ranges to workers, and
+  survives a dead worker (formerly bonus B1). Built and tested (ADR 0030). Shrunk under Gate 2:
+  E3 measured range size and lease cost on one laptop and one cloud machine, and a dead worker
+  locally; the two-machine cloud run did not happen and is listed as a limit in REPORT E3
 
 ---
 

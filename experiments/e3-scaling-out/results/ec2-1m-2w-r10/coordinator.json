@@ -1,0 +1,30 @@
+{
+  "seeds": 2000,
+  "range_size": 10,
+  "wall_seconds": 130.542477226,
+  "seeds_per_sec": 15.320683677064942,
+  "leases": 200,
+  "reassigned": 0,
+  "duplicates": 0,
+  "hash_mismatches": [],
+  "lease_handling": {
+    "count": 203,
+    "mean_us": 2.4524039408866996,
+    "p50_us": 1.71,
+    "p95_us": 2.565,
+    "p99_us": 19.868,
+    "max_us": 57.931
+  },
+  "lease_rtt": {
+    "count": 200,
+    "mean_us": 287.352345,
+    "p50_us": 268.794,
+    "p95_us": 429.707,
+    "p99_us": 713.923,
+    "max_us": 873.458
+  },
+  "leases_by_worker": {
+    "ec2-a/w1": 100,
+    "ec2-a/w2": 100
+  }
+}
