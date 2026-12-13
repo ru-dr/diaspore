@@ -30,9 +30,9 @@ Same seed, same execution, as long as the florets follow the rules below. A bug 
 > **Status:** in development. The deterministic core, floret protocol v1, the lockstep process
 > driver with timers, storage, and crash and restart, the simulated network with delay, drop,
 > duplicate, crash, and partition faults, the seeded workload and history, the acked-writes
-> checker, the example key-value floret, `diaspore.yaml`, and every command: `run`, `dandelion`
+> and linearizability checkers, the example key-value floret, `diaspore.yaml`, and every command: `run`, `dandelion`
 > on one machine or across machines, `replay`, and `check-determinism` are built and tested. The
-> linearizability checker is not built yet. The [plan](docs/plan.md) tracks progress.
+> [plan](docs/plan.md) tracks progress.
 
 ---
 

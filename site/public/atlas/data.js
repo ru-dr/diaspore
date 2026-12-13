@@ -693,41 +693,33 @@ c2 → n3 {"op":"get","key":"x"}          @3400` } },
   example: { in: "c1 put x=5 acked at 41900", out: `{"client":"c1","op":"put","key":"x","value":5,"result":"ok","start":1250,"end":41900}` } },
 
 { id: "checkers", label: "Checkers", sub: "acked-writes · linearizability", g: "verdict", x: 170, y: 1300,
-  cp: "CP18, CP21", owner: "HK", status: "planned", adr: "design §9", file: "internal/check/",
+  cp: "CP18, CP21", owner: "HK, Rudra", status: "built", adr: "ADR 0024, ADR 0032", file: "internal/check/",
   what: "Read the history after the run and decide whether a rule broke. This is where a bug becomes a failure.",
-  takes: [["history", "[]Op"], ["checkers:", "names from the config"]],
-  gives: [["nil", "rule held"], ["Failure{kind: checker}", "checker, time, reason"]],
-  uses: ["History", "Porcupine (linearizability)", "a registry of checkers by name"],
+  takes: [["history", "[]workload.Entry"], ["checkers:", "names from the config"]],
+  gives: [["[]check.Result", "one per checker, in config order, each with its violations"]],
+  uses: ["History", "Porcupine (linearizability)"],
   steps: [
-    "acked-writes: every put that got ok must still be readable by any later get that starts after it ends.",
-    "linearizability: every op must look like it happened at one instant between its start and end.",
-    "Unknown outcomes count as maybe-happened, never as failed.",
-    "The first broken rule fails the run."
+    "acked-writes: once a put is acked, every later get on the key sees it or a newer write.",
+    "linearizability: one key at a time, every request must fit one order, each at an instant between its start and end.",
+    "Unknown puts may happen any time after they start; failed requests never happened.",
+    "Every violation is reported; the first one goes into the .pappus."
   ],
-  code: { real: false, title: "internal/check/acked.go (proposed sketch)", src:
-`type Checker interface {
-	Name() string
-	Check(h []workload.Op) *Failure
-}
-
-func (ackedWrites) Check(h []workload.Op) *Failure {
-	acked := map[string]workload.Op{} // key → last acked put
-	for _, op := range h {            // in start order
-		switch {
-		case op.Op == "put" && op.Result == "ok":
-			acked[op.Key] = op
-		case op.Op == "get" && op.Result == "ok":
-			if w, ok := acked[op.Key]; ok && op.Start > w.End && op.Value == nil {
-				return &Failure{Time: op.End,
-					Reason: fmt.Sprintf("write %s=%d was acked, then lost", op.Key, *w.Value)}
-			}
+  code: { real: true, title: "internal/check/linearizable.go (main, trimmed)", src:
+`var linModel = porcupine.Model{
+	Init: func() interface{} { return register{} },
+	Step: func(state, input, output interface{}) (bool, interface{}) {
+		in := input.(linInput)
+		if in.put {
+			return true, register{set: true, value: in.value}
 		}
-	}
-	return nil
+		return output.(register) == state.(register), state
+	},
 }` },
-  example: { in:
-`c1 put x=5 ok [1250..41900]
-c2 get x → (missing) [2000000..2050000]`, out: "FAIL acked-writes at 2.050000s: write x=5 was acked, then lost" } },
+  example: { in: "seed 1 of examples/kv/diaspore.yaml (the flush bug)", out:
+`acked-writes: FAIL, 1 violations
+  get by c3 (req 35) of "k4" at 2143922 returned "c3-25", but put "c2-33" by c2 was acked at 1096516
+linearizability: FAIL, 1 violations
+  key "k4": no single order of its 45 requests fits one copy of the data; the longest stops before get by c3 (req 35) ...` } },
 
 { id: "pappus", label: ".pappus file", sub: "a failure you can replay", g: "verdict", x: 580, y: 1300,
   cp: "CP19", owner: "Rudra", status: "built", adr: "ADR 0028", file: "internal/pappus/pappus.go",

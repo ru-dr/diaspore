@@ -54,7 +54,7 @@ cd ../..
 diaspore run -config examples/kv/diaspore.yaml -seed 1
 ```
 
-The config runs the `acked-writes` checker (ADR 0024), and `diaspore run` exits 1 when it finds a violation. It crashes the primary every 1s-4s, so the flush bug shows in about one seed in eight. Sweep for it, then replay one:
+The config runs the `acked-writes` checker (ADR 0024) and the `linearizability` checker (ADR 0032), and `diaspore run` exits 1 when either finds a violation. It crashes the primary every 1s-4s, so the flush bug shows in about one seed in eight. Sweep for it, then replay one:
 
 ```bash
 diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500
