@@ -73,7 +73,7 @@ Which checker caught each failing run, and `acked-writes` violations per failing
 - **Linearizability catches everything `acked-writes` does, and more.** No run failed `acked-writes` alone; 448 failed linearizability alone. `acked-writes` checks each read on its own, as designed (ADR 0024), so it misses two kinds:
   - Reads that disagree. Two acked puts overlap in time, so either may be the latest. Then two reads on different followers return different ones. Each read passes alone, but no single order explains both (stale-reads, seed 5, key `k3`).
   - A write that was read but never acked. A put times out, another client reads its value, then the crash loses it and later reads return the older value. `acked-writes` ignores unacked puts (flush, crash, seed 15, key `k2`).
-- **It matches the earlier numbers.** The flush and crash cell gives 61 and 62, the same as ADR 0028 and ADR 0032.
+- **It matches the earlier number.** The flush and crash cell gives 61 failing seeds on `acked-writes`, the same as ADR 0028; 62 with `linearizability` added.
 - **Conclusion:** a sweep finds both planted bugs within the first few seeds once the right fault is on, never raises a false alarm, and every failure replays exactly. Linearizability is the stronger checker; `acked-writes` gives shorter, easier-to-read reports for the bugs it does catch.
 
 ---
@@ -93,7 +93,7 @@ Which checker caught each failing run, and `acked-writes` violations per failing
 - **Limits:**
   - one machine and one session, not isolated from other work
   - the ring floret does almost no work, so this is close to the worst case for overhead
-  - a stand-in sweep rather than the CP20 dandelion
+  - a stand-in sweep rather than the CP20 dandelion; the rerun on the dandelion, on another machine, is in the folder's README (0 mismatches in 6,000 runs, 4.0x at 8 workers)
   - the wakeup explanation below fits the data but wasn't measured directly
 
 ### Results
@@ -119,7 +119,7 @@ Median of 3 sweeps. Every worker was busy 99 to 100% of every sweep. About 89% o
 
 ### Analysis
 
-- **Determinism holds under parallelism.** Across 6,000 runs, every seed gave the same trace hash at every worker count, with 0 mismatches. Parallel sweeps are safe, and CP20 has to match this.
+- **Determinism holds under parallelism.** Across 6,000 runs, every seed gave the same trace hash at every worker count, with 0 mismatches. Parallel sweeps are safe. The CP20 dandelion, rerun on another machine, matched this: 0 mismatches in 6,000 runs.
 - **Throughput rises, but well short of linear.** 8 workers give 2.9x, at 36% efficiency.
 - **Handing out work isn't the limit.** Workers are never idle. Instead, each seed gets slower: the p50 goes from 10 to 28 ms.
 - **Process startup isn't the limit either.** The first guess was the 3 process starts per seed, about 7 of the 10 ms. But with startup made a small share, efficiency got worse, not better.
@@ -141,7 +141,7 @@ Code and data: `experiments/e3-scaling-out` (`coordinator.sh` starts a sweep, `p
 - **Tradeoff:** big seed ranges mean fewer round trips to the coordinator, but a dead worker loses more work, and the last big ranges leave other workers idle. Small ranges lose little when a worker dies, but the coordinator does more traffic.
 - **Limits:**
   - The two-machine cloud run did not happen. We launched two AWS t3.large instances (2 vCPUs, us-west-2), but our run script never started the worker on the second machine, and we ran out of time to fix it. Every cloud number below is one machine.
-  - The cloud machines are slow: 15 seeds/s with 2 workers, against 188 seeds/s for 1 worker on the laptop (E2).
+  - The cloud machines are slow: 15 seeds/s with 2 workers, against 88 seeds/s with 4 workers on the laptop.
   - Worker death and reassignment were tested on one laptop with two worker processes, not across a real network.
   - Every row is one sweep, not a median.
 
@@ -161,14 +161,14 @@ Code and data: `experiments/e3-scaling-out` (`coordinator.sh` starts a sweep, `p
 
 **Same answer everywhere.** Both cloud sweeps failed the same 272 seeds out of 2,000 as a plain `diaspore dandelion` sweep on the laptop, in the same order. So the coordinator gives the same result on a different OS (Amazon Linux 2023 and Fedora) and with a different number of workers.
 
-**A dead worker.** Locally, with 3,000 seeds and two worker processes, one killed halfway: 6 ranges were reassigned, there were 0 duplicate seeds and 0 hash mismatches, and the sweep found the same 390 failing seeds, with an identical `seed-1.pappus`, as a one-machine sweep. The cost is one lease (10 s) of waiting, plus redoing at most one range per killed worker thread.
+**A dead worker.** Locally, with 3,000 seeds and two worker processes, one killed halfway: 6 ranges were reassigned, there were 0 duplicate seeds and 0 hash mismatches, and the sweep found the same 390 failing seeds, with an identical `seed-1.pappus`, as a one-machine sweep. This run predates the `linearizability` checker in the kv config; with today's config, seeds 1 to 3,000 fail 417. The cost is one lease (10 s) of waiting, plus redoing at most one range per killed worker thread.
 
 ### Analysis
 
-- **The coordinator isn't the limit.** Handling a lease takes 1 to 3 µs, and a worker waits 0.2 to 0.4 ms for one. A seed takes 10 ms on the laptop and over 100 ms on a t3.large, so even at range 1 the lease costs under 3% of a seed. One coordinator could feed hundreds of workers.
+- **The coordinator isn't the limit.** Handling a lease takes 1 to 3 µs, and a worker waits 0.2 to 0.4 ms for one. A seed takes about 45 ms on the laptop (p50 at range 1) and about 130 ms on a t3.large, so even at range 1 the lease costs under 3% of a seed. One coordinator could feed hundreds of workers.
 - **Range 1 was fastest on the laptop.** With range 100, the lowest worker utilization dropped to 93.6%: near the end of the sweep, workers that had finished sat idle while others worked through their last 100 seeds. This is the long tail the TA asked about. Range 10 sat between the two, but by more than utilization explains, so part of the gap is likely noise between single runs (laptop thermals). On the t3.large, ranges 1 and 10 gave the same speed, because the seeds are so slow there that leases cost nothing.
 - **Across machines.** Seeds are independent and a lease costs microseconds, so each machine should add its own one-machine rate, until the coordinator saturates. We expect that at thousands of leases per second, far above these runs. We did not measure this.
-- **Per worker, the cloud is slow.** A t3.large worker runs about 7.7 seeds/s, against 98 on the laptop with 1 worker (E2). Each seed is three process starts plus thousands of lockstep round trips, and both cost more on a small burstable VM. More small machines therefore help less than fewer large ones.
+- **Per worker, the cloud is slow.** A t3.large worker runs about 7.7 seeds/s, against about 22 per worker on the laptop (88.2 seeds/s with 4 workers), on the same kv sweep. Each seed is three process starts plus thousands of lockstep round trips, and both cost more on a small burstable VM. More small machines therefore help less than fewer large ones.
 - **Determinism holds across machines and OSes.** Identical failing seeds on Linux in the cloud and on the laptop mean a sweep can be split anywhere, and any failing seed can be replayed on a developer's machine.
 
 ---
