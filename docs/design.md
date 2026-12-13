@@ -225,10 +225,12 @@ diaspore/
 ├── .goreleaser.yaml                 CP23
 ├── .github/workflows/
 │   ├── ci.yml                       CP0, determinism check added in CP12
+│   ├── pages.yml                    deploys the site
 │   └── release.yml                  CP23
 ├── cmd/diaspore/
 │   ├── main.go                      CP13, commands added by CP12 and CP19
 │   ├── run.go                       CP13
+│   ├── mark.go                      seed banner for version and first run
 │   ├── dandelion.go                 CP19
 │   ├── replay.go                    CP19
 │   └── determinism.go               CP12 (ADR 0025)
@@ -254,10 +256,11 @@ diaspore/
 │   ├── config/config.go             CP13
 │   ├── faults/faults.go             CP15, the seeded crash and partition schedule (ADR 0026)
 │   ├── workload/
-│   │   ├── clients.go               CP16
-│   │   └── history.go               CP16
+│   │   ├── clients.go               CP16 (ADR 0022)
+│   │   └── history.go               CP16, formats in ADR 0021
 │   ├── check/
-│   │   ├── ackedwrites.go           CP18
+│   │   ├── check.go                 CP18, the checker interface
+│   │   ├── ackedwrites.go           CP18 (ADR 0024)
 │   │   └── linearizable.go          CP21
 │   ├── pappus/pappus.go             CP19
 │   └── dandelion/
@@ -276,9 +279,10 @@ diaspore/
 │   └── clock-reader/                CP12
 ├── examples/
 │   ├── kv/
-│   │   ├── main.go                  CP17
+│   │   ├── main.go                  CP17 (ADR 0023)
 │   │   └── diaspore.yaml            CP17
 │   └── ring-js/                     CP22, JavaScript (ADR 0016)
+├── experiments/                     E4 lockstep cost (CP25a), E5 scaling up (CP25b), REPORT.md
 ├── docs/
 │   ├── build-guide.tex
 │   ├── build-guide.pdf

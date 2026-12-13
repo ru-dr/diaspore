@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-12-10
+Accepted, 2026-12-11 (proposed 2026-12-10). Merged in #37.
 
 ## Context
 

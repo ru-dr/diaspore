@@ -98,16 +98,16 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 ### A: Deterministic core, Sunday, November 8
 
-- [ ] Ping-pong runs over the simulated network
-- [ ] The same seed gives the same hash, every time
-- [ ] The core has no goroutines and no real clock
-- [ ] `PROTOCOL.md` is written
+- [x] Ping-pong runs over the simulated network
+- [x] The same seed gives the same hash, every time
+- [x] The core has no goroutines and no real clock
+- [x] `PROTOCOL.md` is written
 
 ### B: Real processes in lockstep, Sunday, November 15
 
-- [ ] Real floret processes run in lockstep, with timers
-- [ ] Crash and restart work, with storage
-- [ ] `check-determinism` catches a bad floret
+- [x] Real floret processes run in lockstep, with timers
+- [x] Crash and restart work, with storage
+- [x] `check-determinism` catches a bad floret
 - [ ] Blog post 1 is published
 
 ### C: The first bug, end to end, Sunday, November 29

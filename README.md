@@ -27,8 +27,12 @@ merely avoided.
 Diaspore pulls every source of that randomness into one place and drives it from a single seed.
 Same seed, same execution, as long as the florets follow the rules below. A bug stops being an anecdote and becomes an address.
 
-> **Status:** in development. The virtual clock, event queue, seed streams, and floret protocol v1
-> are built and tested; the rest of this README describes the v0.1 target, and the [plan](docs/plan.md) tracks progress.
+> **Status:** in development. The deterministic core, floret protocol v1, the lockstep process
+> driver with timers, storage, and crash and restart, the simulated network with delay, drop,
+> duplicate, crash, and partition faults, the seeded workload and history, the acked-writes
+> checker, the example key-value floret, `diaspore.yaml`, `diaspore run`, and
+> `diaspore check-determinism` are built and tested. The rest of this README describes the v0.1
+> target, and the [plan](docs/plan.md) tracks progress.
 
 ---
 
@@ -77,14 +81,12 @@ of what clients asked and got back, and flag any run that broke a rule.
 
 ## CLI
 
-Planned for v0.1:
-
-| Command | What it does |
-|---|---|
-| `diaspore run --seed <n>` | Execute one simulated run under a given seed |
-| `diaspore dandelion --seeds <range> --workers <n>` | Sweep many seeds in parallel and report the ones that broke a checker |
-| `diaspore replay <file.pappus>` | Reproduce an identical run and verify its trace hash |
-| `diaspore check-determinism --seed <n>` | Run one seed twice and point to the first line where the traces differ |
+| Command | What it does | Status |
+|---|---|---|
+| `diaspore run --seed <n>` | Execute one simulated run under a given seed | built |
+| `diaspore dandelion --seeds <range> --workers <n>` | Sweep many seeds in parallel and report the ones that broke a checker | planned |
+| `diaspore replay <file.pappus>` | Reproduce an identical run and verify its trace hash | planned |
+| `diaspore check-determinism --seed <n>` | Run one seed twice and point to the first line where the traces differ | built |
 
 A seed alone does not reproduce a run. The cluster size, workload, fault rules, floret programs,
 and protocol version all participate. A `.pappus` file carries them together: the seed, the full
@@ -234,15 +236,17 @@ The full reference, including terms deliberately rejected, is in
 | Document | What is in it |
 |---|---|
 | [`docs/design.md`](docs/design.md) | The pieces, the event model, the decisions, and why |
+| [`PROTOCOL.md`](PROTOCOL.md) | The floret protocol v1: every event and reply, with examples |
 | [`docs/plan.md`](docs/plan.md) | Schedule, checkpoint tracker, milestones, and gates |
+| [`docs/checkpoint-order.md`](docs/checkpoint-order.md) | Who owns each checkpoint and what it waits on |
+| [`docs/findings.md`](docs/findings.md) | Seeds that broke checkers, and why |
+| [`docs/adr`](docs/adr) | Architecture decision records, one decision each |
+| [`experiments/REPORT.md`](experiments/REPORT.md) | Experiment write-ups: purpose, results, and analysis for each one |
 | [`docs/build/build-guide.pdf`](docs/build/build-guide.pdf) | Every checkpoint, with its goal, tests, and done-when list |
 | [`docs/naming.md`](docs/naming.md) | Naming reference, including terms deliberately rejected |
 | [`docs/brand-guide.md`](docs/brand-guide.md) | Logo, color, gradient, and usage rules, with all brand assets |
 | [Site](https://ru-dr.github.io/diaspore/) ([`site`](site)) | The Diaspore website: a one-page overview, built with Next.js |
 | [Atlas](https://ru-dr.github.io/diaspore/atlas/) ([`site/public/atlas`](site/public/atlas)) | Interactive map of every component: inputs, outputs, code, and examples |
-
-Coming during the build: `PROTOCOL.md`, the full floret protocol, and `docs/findings.md`, the
-seeds that broke checkers and why.
 
 ---
 

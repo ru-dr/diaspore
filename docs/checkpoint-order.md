@@ -28,6 +28,6 @@ run in parallel.
 | 8 | CP19 Pappus + sweep | Rudra | CP5, CP14, CP18 |
 | 9 | CP20 Parallel sweep | Rudra | CP19 |
 | 10 | CP24 Coordinator + workers | Rudra | CP20 |
-| 11 | CP23 Docs + release | HK | CP20, CP21, CP22, CP24 |
+| 11 | CP23 Docs + release | Rudra | CP20, CP21, CP22, CP24 |
 
 CP12, CP15, CP21, and CP22 feed only the release, so they can move if a wave runs late.
