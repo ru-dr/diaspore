@@ -239,3 +239,83 @@ func TestColorBanner(t *testing.T) {
 		}
 	}
 }
+
+// buildKV builds the example kv floret into dir, with extra go build flags, and returns the command to run it.
+func buildKV(t *testing.T, dir string, flags ...string) string {
+	t.Helper()
+	bin := filepath.Join(dir, "kvnode")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	args := append(append([]string{"build"}, flags...), "-o", bin, filepath.Join("..", "..", "examples", "kv"))
+	if msg, err := exec.Command("go", args...).CombinedOutput(); err != nil {
+		t.Fatalf("building kv: %v\n%s", err, msg)
+	}
+	return "./" + filepath.Base(bin)
+}
+
+// TestDandelionThenReplay is CP19 end to end: a sweep finds the planted flush bug and writes a .pappus, replay
+// gives the same trace hash, and replay warns, and still runs, once the floret program changed.
+func TestDandelionThenReplay(t *testing.T) {
+	dir := t.TempDir()
+	cmd := buildKV(t, dir)
+	cfg := "version: 1\nnodes:\n  count: 3\n  command: " + cmd + "\nnetwork:\n  delay: 1ms-20ms\n" +
+		"workload:\n  type: kv\n  clients: 3\n  ops: 100\nfaults:\n  - fault: crash\n    every: 500ms-2s\n    restart_after: 100ms-1s\n    nodes: [n1]\n" +
+		"checkers: [acked-writes]\nrun:\n  duration: 30s\n"
+	path := filepath.Join(dir, "diaspore.yaml")
+	if err := os.WriteFile(path, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "sweep")
+	var stdout, stderr bytes.Buffer
+	code := dispatch([]string{"dandelion", "-seeds", "1-30", "-workers", "4", "-config", path, "-out", out}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stdout.String(), "acked-writes: get by") {
+		t.Fatalf("dandelion: exit %d, want 1 with a failing seed:\n%s%s", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(out, "sweep.json")); err != nil {
+		t.Fatal(err)
+	}
+	found, _ := filepath.Glob(filepath.Join(out, "*.pappus"))
+	if len(found) == 0 {
+		t.Fatal("no .pappus written")
+	}
+
+	for i := 0; i < 2; i++ {
+		stdout.Reset()
+		stderr.Reset()
+		code = dispatch([]string{"replay", "-dir", dir, "-out", filepath.Join(t.TempDir(), "r"), found[0]}, &stdout, &stderr)
+		if code != 0 || !strings.Contains(stdout.String(), "same trace") || !strings.Contains(stdout.String(), "acked-writes: FAIL") {
+			t.Fatalf("replay %d: exit %d, want 0 with the same trace and the failure:\n%s%s", i+1, code, stdout.String(), stderr.String())
+		}
+		if strings.Contains(stderr.String(), "warning") {
+			t.Fatalf("replay %d warned with nothing changed: %s", i+1, stderr.String())
+		}
+	}
+
+	// -trimpath gives a different binary that behaves the same: replay warns, and the trace still matches.
+	buildKV(t, dir, "-trimpath")
+	stdout.Reset()
+	stderr.Reset()
+	code = dispatch([]string{"replay", "-dir", dir, "-out", filepath.Join(t.TempDir(), "r"), found[0]}, &stdout, &stderr)
+	if code != 0 || !strings.Contains(stderr.String(), "warning: floret program "+cmd+" changed") {
+		t.Fatalf("replay after a rebuild: exit %d, want 0 and a warning:\n%s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestDandelionUsage(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		msg  string
+	}{
+		{[]string{"dandelion"}, "-seeds is required"},
+		{[]string{"dandelion", "-seeds", "9-1"}, "runs backwards"},
+		{[]string{"dandelion", "-seeds", "1-5", "-workers", "0"}, "at least 1"},
+		{[]string{"replay"}, "usage: diaspore replay"},
+		{[]string{"replay", "missing.pappus"}, "missing.pappus"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := dispatch(c.args, &stdout, &stderr); code != 2 || !strings.Contains(stderr.String(), c.msg) {
+			t.Errorf("%v: exit %d, stderr %q; want 2 containing %q", c.args, code, stderr.String(), c.msg)
+		}
+	}
+}

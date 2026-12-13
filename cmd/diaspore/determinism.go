@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -101,6 +103,9 @@ func checkDeterminism(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "  run 1 sha256: %s\n  run 2 sha256: %s\n", results[0].TraceHash, results[1].TraceHash)
 	fmt.Fprintf(stdout, "first difference at trace line %d, column %d:\n", line, col)
 	fmt.Fprintf(stdout, "  run 1: %s\n  run 2: %s\n", snippet(a, col), snippet(b, col))
+	if why := explain(a, b); why != "" {
+		fmt.Fprintln(stdout, why)
+	}
 	fmt.Fprintf(stdout, "both traces are kept in %s\n", dir)
 	return exitDiffer
 }
@@ -174,4 +179,29 @@ func snippet(s string, col int) string {
 		out += "..."
 	}
 	return out
+}
+
+// explain says what the first differing trace line means, so the report points at the floret and the rule to
+// check, not only at a line. A step line holds the event Diaspore sent and the reply it got back: the same event
+// with a different reply means that floret's handler is not deterministic.
+func explain(a, b string) string {
+	type line struct {
+		Kind  string          `json:"kind"`
+		Node  string          `json:"node"`
+		Event json.RawMessage `json:"event"`
+		Reply json.RawMessage `json:"reply"`
+	}
+	var la, lb line
+	if json.Unmarshal([]byte(a), &la) != nil || json.Unmarshal([]byte(b), &lb) != nil {
+		return ""
+	}
+	if la.Kind != "step" || lb.Kind != "step" || la.Node != lb.Node {
+		return ""
+	}
+	if bytes.Equal(la.Event, lb.Event) && !bytes.Equal(la.Reply, lb.Reply) {
+		return fmt.Sprintf("likely cause: %s got the same event and replied differently, so its handler is not deterministic.\n"+
+			"  Check it against the rules in PROTOCOL.md section 6: no real clock, no randomness except rand_seed, and nothing\n"+
+			"  that depends on map order, threads, or the environment. Section 10 lists the traps in each language.", la.Node)
+	}
+	return ""
 }

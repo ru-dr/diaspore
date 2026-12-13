@@ -84,6 +84,24 @@ workers= 8 rep=1     60.7 seeds/s  seed p50 129.62 ms  p99 148.58 ms  floret wai
 - **Core count is part of it, but not all.** 8 workers mean up to 16 threads that each wake for a few microseconds, more than the 8 performance cores. But efficiency already falls to 62% at 4 workers, well inside the core count.
 - **In the build guide's terms:** on one machine, scaling stops at the lockstep round trip, not at handing out work or at the network.
 
+## CP20: the same sweep on the real dandelion (2026-12-12)
+
+`-engine dandelion`, now the default, runs `dandelion.Sweep` (ADR 0029) in place of the stand-in. Same setup, on a different machine: AMD Ryzen AI 9 HX 370, 12 cores and 24 threads, 14 GB RAM, Go 1.27.4 (linux/amd64).
+
+Command: `go run ./experiments/e5-scaling-up -engine dandelion -out experiments/e5-scaling-up/results/cp20/results.csv -runs experiments/e5-scaling-up/results/cp20/sweeps`, then `python3 experiments/e5-scaling-up/plot.py experiments/e5-scaling-up/results/cp20`.
+
+| Workers | Seeds/s | Speedup | Efficiency | Seed p50 | Seed p99 |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 188.2 | 1.0x | 100% | 5.3 ms | 6.3 ms |
+| 2 | 347.8 | 1.8x | 92% | 5.9 ms | 6.5 ms |
+| 4 | 549.0 | 2.9x | 73% | 7.3 ms | 8.2 ms |
+| 8 | 748.3 | 4.0x | 50% | 10.6 ms | 12.1 ms |
+
+![Seeds per second against workers, CP20](results/cp20/e5-seeds-per-sec.png)
+
+- **0 hash mismatches in 6,000 runs**, the same as the stand-in: the dandelion's results do not depend on the number of workers.
+- The shape is the same: workers stay 99 to 100% busy, the floret-wait share stays near 90%, and each seed slows as more run at once. It scales better here than on the M4 Pro, likely because of more cores, but it is a different machine, so the two runs compare in shape only.
+
 ## Limits
 
 - One machine, one session, and the laptop was not isolated from other work. The startup check is one sweep.

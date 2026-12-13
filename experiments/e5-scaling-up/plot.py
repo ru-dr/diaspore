@@ -1,7 +1,9 @@
 # Plots E5 results: seeds per second and speedup against worker count, on one machine.
-# Run from the repo root: python3 experiments/e5-scaling-up/plot.py
+# Run from the repo root: python3 experiments/e5-scaling-up/plot.py [results folder]
+# The folder holds results.csv and gets the charts; it defaults to results/, the E2 stand-in run.
 import csv
 import os
+import sys
 import statistics
 from collections import defaultdict
 
@@ -11,8 +13,8 @@ matplotlib.use("Agg")  # write PNG files, no window needed
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RESULTS = os.path.join(HERE, "results", "results.csv")
-OUT = os.path.join(HERE, "results")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "results")
+RESULTS = os.path.join(OUT, "results.csv")
 
 # rows[workers] holds one dict per repeat
 rows = defaultdict(list)
@@ -43,7 +45,8 @@ ax.plot(workers, ideal, linestyle="--", color="gray", label="Perfect scaling fro
 ax.set_xticks(workers)
 ax.set_xlabel("Workers (seeds run at once)")
 ax.set_ylabel("Seeds per second")
-ax.set_title("8 workers run 2.9x the seeds per second of 1, short of 8x")
+top = workers[-1]
+ax.set_title(f"{top} workers run {rate[-1] / rate[0]:.1f}x the seeds per second of 1, short of {top}x")
 ax.set_ylim(bottom=0)
 ax.grid(alpha=0.3)
 ax.legend()
@@ -59,11 +62,11 @@ ax.plot(workers, util, marker="s", linestyle="--", label="Least busy worker's ut
 ax.set_xticks(workers)
 ax.set_xlabel("Workers (seeds run at once)")
 ax.set_ylabel("Share (1 = perfect)")
-ax.set_title("Workers never sit idle, yet efficiency falls to 36% at 8")
+ax.set_title(f"Workers never sit idle, yet efficiency falls to {eff[-1]:.0%} at {top}")
 ax.set_ylim(0, 1.05)
 ax.grid(alpha=0.3)
 ax.legend()
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "e5-efficiency.png"), dpi=200)
 
-print("wrote results/e5-seeds-per-sec.png, results/e5-efficiency.png")
+print(f"wrote {os.path.join(OUT, 'e5-seeds-per-sec.png')}, {os.path.join(OUT, 'e5-efficiency.png')}")

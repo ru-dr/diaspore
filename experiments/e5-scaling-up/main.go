@@ -1,10 +1,12 @@
 // E5: scaling up. Seeds per second against worker count on one machine, measured with the CP25b sweep metrics.
-// It stands in for the CP20 dandelion: N goroutines pull seeds from a channel and call run.Seed, one seed each.
-// It also checks that every seed gives the same trace hash at every worker count.
+// -engine dandelion runs the CP20 dandelion.Sweep; -engine standin runs the stand-in that came before it:
+// N goroutines pull seeds from a channel and call run.Seed, one seed each.
+// Either way it checks that every seed gives the same trace hash at every worker count.
 // Run from the repo root: go run ./experiments/e5-scaling-up
 package main
 
 import (
+	"context"
 	"encoding/csv"
 	"flag"
 	"fmt"
@@ -18,6 +20,7 @@ import (
 	"time"
 
 	"github.com/ru-dr/diaspore/internal/config"
+	"github.com/ru-dr/diaspore/internal/dandelion"
 	"github.com/ru-dr/diaspore/internal/metrics"
 	"github.com/ru-dr/diaspore/internal/run"
 )
@@ -46,9 +49,9 @@ func ringConfig(dir string, nodes, hops int) *config.Config {
 	return cfg
 }
 
-// sweep runs seeds 1 to n on the given number of workers. Each seed's hash is checked against hashes, which the
+// standin runs seeds 1 to n on the given number of workers. Each seed's hash is checked against hashes, which the
 // first sweep fills in, and the number that differ is returned.
-func sweep(cfg *config.Config, workers, n int, hashes map[uint64]string) (metrics.SweepSummary, int) {
+func standin(cfg *config.Config, workers, n int, hashes map[uint64]string) (metrics.SweepSummary, int) {
 	rec := metrics.NewSweep()
 	work := make(chan uint64)
 	var mu sync.Mutex
@@ -85,6 +88,29 @@ func sweep(cfg *config.Config, workers, n int, hashes map[uint64]string) (metric
 	return rec.Summary(), mismatches
 }
 
+// viaDandelion runs seeds 1 to n with the CP20 dandelion and checks each seed's hash the same way as standin.
+func viaDandelion(cfg *config.Config, workers, n int, hashes map[uint64]string) (metrics.SweepSummary, int) {
+	var mu sync.Mutex
+	mismatches := 0
+	res, err := dandelion.Sweep(context.Background(), cfg, dandelion.Range{From: 1, To: uint64(n)}, dandelion.Options{
+		Workers: workers,
+		OnSeed: func(o dandelion.Outcome) {
+			mu.Lock()
+			defer mu.Unlock()
+			if want, ok := hashes[o.Stat.Seed]; !ok {
+				hashes[o.Stat.Seed] = o.TraceHash
+			} else if want != o.TraceHash {
+				mismatches++
+			}
+		},
+	})
+	must(err)
+	for _, f := range res.Failed {
+		fmt.Fprintf(os.Stderr, "e5: seed %d: %s\n", f.Seed, f.Failure.Reason)
+	}
+	return res.Metrics.Summary(), mismatches
+}
+
 func main() {
 	workerList := flag.String("workers", "1,2,4,8", "comma-separated worker counts")
 	seeds := flag.Int("seeds", 500, "seeds per sweep, 1 to n")
@@ -93,7 +119,16 @@ func main() {
 	hops := flag.Int("hops", 200, "hops per run")
 	outCSV := flag.String("out", "experiments/e5-scaling-up/results/results.csv", "CSV file for the results")
 	runsDir := flag.String("runs", "experiments/e5-scaling-up/results/sweeps", "folder for each sweep's summary JSON")
+	engine := flag.String("engine", "dandelion", "dandelion (the CP20 sweep) or standin (the channel stand-in E2 first ran)")
 	flag.Parse()
+	sweep := viaDandelion
+	switch *engine {
+	case "dandelion":
+	case "standin":
+		sweep = standin
+	default:
+		must(fmt.Errorf("-engine %q: want dandelion or standin", *engine))
+	}
 
 	tmp, err := os.MkdirTemp("", "diaspore-e5")
 	must(err)
