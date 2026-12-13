@@ -95,6 +95,8 @@ added in Go later.
 
 Reordering needs no fault of its own: every message draws its own delay, so a later message can overtake an earlier one (ADR 0018).
 
+Crashes and partitions are planned from the seed before the run starts. A message that crosses a partition is dropped, not held until it heals (ADR 0026).
+
 ---
 
 ## 7. Crashes and storage
@@ -120,7 +122,7 @@ checkers must treat it that way.
 
 | Checker | The rule |
 |---|---|
-| `acked-writes` | A write acknowledged to a client is never lost |
+| `acked-writes` | A write acknowledged to a client is never lost: every get that starts after the acknowledgement sees it or a newer write (ADR 0024) |
 | `linearizability` | Every operation looks like it happened at one instant between its start and end, checked with Porcupine |
 
 Checkers are chosen by name in `diaspore.yaml`.
@@ -202,8 +204,9 @@ not claim it.
 
 ## 14. The example system
 
-- A replicated key-value floret in Go. It speaks the raw protocol with no SDK, and it contains one
-  planted bug that shows up only under a crash plus unlucky timing.
+- A replicated key-value floret in Go. It speaks the raw protocol with no SDK, and it has two planted
+  bugs, picked with a flag, that show up only under unlucky timing: lost acked writes after a crash, and
+  stale reads from a slow replica (ADR 0023).
 - One small floret in a second language, to prove the protocol works outside Go.
 
 ---
@@ -230,7 +233,7 @@ diaspore/
 │   ├── mark.go                      seed banner for version and first run
 │   ├── dandelion.go                 CP19
 │   ├── replay.go                    CP19
-│   └── determinism.go               CP12
+│   └── determinism.go               CP12 (ADR 0025)
 ├── internal/
 │   ├── sim/
 │   │   ├── clock.go                 CP1
@@ -242,6 +245,7 @@ diaspore/
 │   ├── trace/trace.go               CP5
 │   ├── network/network.go           CP6, and the CP14 message faults (ADR 0018)
 │   ├── run/run.go                   CP13, runs one seed for every command (ADR 0019)
+│   ├── metrics/                     CP25a times one run, CP25b a sweep (ADR 0015, ADR 0027)
 │   ├── protocol/protocol.go         CP7
 │   ├── floret/process.go            CP8
 │   ├── lockstep/lockstep.go         CP9, the handler the loop calls
@@ -250,15 +254,13 @@ diaspore/
 │   │   ├── timers.go                CP10
 │   │   └── storage.go               CP11
 │   ├── config/config.go             CP13
-│   ├── metrics/metrics.go           CP25a, run metrics (ADR 0015)
-│   ├── faults/
-│   │   ├── crash.go                 CP15
-│   │   └── partition.go             CP15
+│   ├── faults/faults.go             CP15, the seeded crash and partition schedule (ADR 0026)
 │   ├── workload/
-│   │   ├── clients.go               CP16
+│   │   ├── clients.go               CP16 (ADR 0022)
 │   │   └── history.go               CP16, formats in ADR 0021
 │   ├── check/
-│   │   ├── ackedwrites.go           CP18
+│   │   ├── check.go                 CP18, the checker interface
+│   │   ├── ackedwrites.go           CP18 (ADR 0024)
 │   │   └── linearizable.go          CP21
 │   ├── pappus/pappus.go             CP19
 │   └── dandelion/
@@ -273,13 +275,14 @@ diaspore/
 │   ├── garbage/                     CP8, -mode silent is the CP9 hang floret
 │   ├── ring/                        CP9
 │   ├── counter/                     CP11
+│   ├── kv/                          CP16, answers client requests for wiring tests
 │   └── clock-reader/                CP12
 ├── examples/
 │   ├── kv/
-│   │   ├── main.go                  CP17
+│   │   ├── main.go                  CP17 (ADR 0023)
 │   │   └── diaspore.yaml            CP17
 │   └── ring-js/                     CP22, JavaScript (ADR 0016)
-├── experiments/                     E4 lockstep cost measurements (CP25a)
+├── experiments/                     E4 lockstep cost (CP25a), E5 scaling up (CP25b), REPORT.md
 ├── docs/
 │   ├── build-guide.tex
 │   ├── build-guide.pdf

@@ -17,12 +17,13 @@ import (
 // Version is the only config version this Diaspore reads.
 const Version = 1
 
-// Fault kinds. CP15 adds partition.
+// Fault kinds.
 const (
 	FaultDelay     = "delay"
 	FaultDrop      = "drop"
 	FaultDuplicate = "duplicate"
 	FaultCrash     = "crash"
+	FaultPartition = "partition" // CP15, ADR 0026
 )
 
 // Checker names (design.md section 9).
@@ -70,13 +71,16 @@ type Workload struct {
 
 // Fault is one fault rule. Which fields are set depends on the kind.
 type Fault struct {
-	Fault        string   `json:"fault"`
-	From         []string `json:"from,omitempty"`          // delay, drop, duplicate: senders it matches; empty matches any
-	To           []string `json:"to,omitempty"`            // delay, drop, duplicate: targets it matches; empty matches any
-	Amount       *Range   `json:"amount,omitempty"`        // delay
-	Chance       *float64 `json:"chance,omitempty"`        // delay, drop, duplicate; delay defaults to always
-	Every        *Range   `json:"every,omitempty"`         // crash
-	RestartAfter *Range   `json:"restart_after,omitempty"` // crash
+	Fault        string     `json:"fault"`
+	From         []string   `json:"from,omitempty"`          // delay, drop, duplicate: senders it matches; empty matches any
+	To           []string   `json:"to,omitempty"`            // delay, drop, duplicate: targets it matches; empty matches any
+	Amount       *Range     `json:"amount,omitempty"`        // delay
+	Chance       *float64   `json:"chance,omitempty"`        // delay, drop, duplicate; delay defaults to always
+	Every        *Range     `json:"every,omitempty"`         // crash, partition: quiet gap before each one
+	RestartAfter *Range     `json:"restart_after,omitempty"` // crash
+	Nodes        []string   `json:"nodes,omitempty"`         // crash: nodes it may pick; empty picks any
+	HealAfter    *Range     `json:"heal_after,omitempty"`    // partition
+	Groups       [][]string `json:"groups,omitempty"`        // partition; empty means a seeded split into two
 }
 
 type Run struct {

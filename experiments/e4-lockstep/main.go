@@ -96,7 +96,7 @@ func main() {
 	h := strconv.Itoa(*hops)
 	commands := map[string][]string{
 		"go":   {goRing, "-hops", h},
-		"node": {"node", "experiments/e4-lockstep/ring.js", h},
+		"node": {"node", "examples/ring-js/ring.js", h}, // the CP22 example floret
 	}
 
 	must(os.MkdirAll(filepath.Dir(*outCSV), 0o755))

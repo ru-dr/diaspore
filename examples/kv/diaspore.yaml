@@ -1,0 +1,25 @@
+# The example key-value floret (CP17). Build it first, from this directory:
+#   go build -o kvnode .
+# then run one seed from the repo root:
+#   diaspore run -config examples/kv/diaspore.yaml -seed 1
+version: 1
+nodes:
+  count: 3
+  command: ./kvnode # the flush bug; or [./kvnode, -bug, stale-reads], or [./kvnode, -bug, none] for no bug
+network:
+  delay: 1ms-20ms
+workload:
+  type: kv
+  clients: 3
+  ops: 200
+# The flush bug needs a crash to show. Uncomment these once crash schedules (CP15) are built;
+# until then diaspore run refuses them. The stale-reads bug needs only slow messages, like
+# a delay rule with chance: 0.1 and amount: 50ms-150ms.
+# faults:
+#   - fault: crash
+#     every: 1s-5s
+#     restart_after: 100ms-1s
+checkers:
+  - acked-writes
+run:
+  duration: 60s

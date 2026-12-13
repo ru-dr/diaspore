@@ -37,6 +37,7 @@ type Stats struct {
 	Events        int // every event handled
 	Starts        int // starts and restarts
 	Crashes       int
+	Partitions    int // partitions that started (CP15)
 	Messages      int // messages delivered to a floret
 	Dropped       int // messages to a node that was down (ADR 0010)
 	Timers        int // timers that fired
@@ -107,6 +108,17 @@ func (d *Driver) Handle(s *sim.Sim, ev sim.Event) error {
 			err = d.cfg.Trace.Crash(d.Stats.Events, now, ev.Node)
 		}
 		d.Stats.Crashes++
+	case sim.EventClientTimeout:
+		return d.client(s, ev)
+	case sim.EventPartition, sim.EventHeal:
+		// The network cuts messages by the planned schedule; this event only marks it in the trace (ADR 0026).
+		kind := trace.KindHeal
+		if ev.Kind == sim.EventPartition {
+			kind = trace.KindPartition
+			d.Stats.Partitions++
+		}
+		rule := ev.Partition.Rule
+		return d.trace(trace.Line{Kind: kind, Time: now, Rule: &rule, Groups: ev.Partition.Groups})
 	default:
 		return fmt.Errorf("lockstep: event at %d for %q has unknown kind %v", ev.Time, ev.Node, ev.Kind)
 	}
@@ -130,21 +142,31 @@ func (d *Driver) schedule(s *sim.Sim, node string, eff capitulum.Effects) error 
 		}
 	}
 	for _, send := range eff.Sends {
-		events, faults := d.cfg.Route(s.Now(), node, send)
-		for _, l := range faults {
-			if err := d.trace(l); err != nil {
-				return err
-			}
-		}
-		for _, e := range events {
-			if err := s.Schedule(e); err != nil {
-				return err
-			}
+		if err := d.Send(s, node, send); err != nil {
+			return err
 		}
 	}
 	if d.cfg.OnLog != nil {
 		for _, line := range eff.Logs {
 			d.cfg.OnLog(s.Now(), node, line)
+		}
+	}
+	return nil
+}
+
+// Send routes one message through the Router, writes a trace line for every fault it applied, and schedules
+// what arrives. Replies use it, and so does the workload for client requests (CP16), so both meet the same
+// network. Lines written before the first event, such as for a client's first request, carry step 0.
+func (d *Driver) Send(s *sim.Sim, from string, msg protocol.Send) error {
+	events, faults := d.cfg.Route(s.Now(), from, msg)
+	for _, l := range faults {
+		if err := d.trace(l); err != nil {
+			return err
+		}
+	}
+	for _, e := range events {
+		if err := s.Schedule(e); err != nil {
+			return err
 		}
 	}
 	return nil

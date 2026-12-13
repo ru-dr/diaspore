@@ -5,6 +5,7 @@
 bin/
 /diaspore
 /loadgen
+/examples/kv/kvnode
 
 # Terraform
 .terraform/

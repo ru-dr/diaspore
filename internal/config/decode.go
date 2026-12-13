@@ -194,10 +194,11 @@ var faultFields = map[string][]string{
 	FaultDelay:     {"amount", "chance", "from", "to"},
 	FaultDrop:      {"chance", "from", "to"},
 	FaultDuplicate: {"chance", "from", "to"},
-	FaultCrash:     {"every", "restart_after"},
+	FaultCrash:     {"every", "restart_after", "nodes"},
+	FaultPartition: {"every", "heal_after", "groups"},
 }
 
-var faultKinds = []string{FaultDelay, FaultDrop, FaultDuplicate, FaultCrash}
+var faultKinds = []string{FaultDelay, FaultDrop, FaultDuplicate, FaultCrash, FaultPartition}
 
 func (d *decoder) faults(n *yaml.Node) []Fault {
 	if n.Kind != yaml.SequenceNode {
@@ -274,6 +275,21 @@ func (d *decoder) faults(n *yaml.Node) []Fault {
 			if v := d.need(m, item, path, "restart_after"); v != nil {
 				f.RestartAfter = d.rangeOf(v, path+".restart_after", false)
 			}
+			if v := m["nodes"]; v != nil {
+				f.Nodes = d.nodeNames(v, path+".nodes")
+			}
+		case FaultPartition:
+			if v := d.need(m, item, path, "every"); v != nil {
+				f.Every = d.rangeOf(v, path+".every", true)
+			}
+			if v := d.need(m, item, path, "heal_after"); v != nil {
+				f.HealAfter = d.rangeOf(v, path+".heal_after", true)
+			}
+			if v := m["groups"]; v != nil {
+				f.Groups = d.groups(v, path+".groups")
+			} else if d.count == 1 {
+				d.errf(item, path, "a partition needs at least 2 nodes")
+			}
 		}
 		out = append(out, f)
 	}
@@ -306,6 +322,29 @@ func (d *decoder) nodeNames(n *yaml.Node, path string) []string {
 			continue
 		}
 		out = append(out, name)
+	}
+	return out
+}
+
+// groups reads a partition's groups: at least two lists of node names, with no node in two groups.
+func (d *decoder) groups(n *yaml.Node, path string) [][]string {
+	if n.Kind != yaml.SequenceNode || len(n.Content) < 2 {
+		d.errf(n, path, "must list at least two groups, like [[n1], [n2, n3]]")
+		return nil
+	}
+	seen := map[string]bool{}
+	var out [][]string
+	for i, g := range n.Content {
+		g = deref(g)
+		p := fmt.Sprintf("%s[%d]", path, i)
+		names := d.nodeNames(g, p)
+		for _, name := range names {
+			if seen[name] {
+				d.errf(g, p, "%s is listed more than once across the groups", name)
+			}
+			seen[name] = true
+		}
+		out = append(out, names)
 	}
 	return out
 }

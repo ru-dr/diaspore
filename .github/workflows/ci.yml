@@ -24,3 +24,6 @@ jobs:
         run: |
           node --version
           go test -run TestMixedLanguage -v ./internal/lockstep/
+      # CP12: the determinism check on every commit (design.md section 12). Exit 1 means two runs of one seed differ.
+      - name: Check determinism
+        run: go run ./cmd/diaspore check-determinism -seed 42 -config examples/ring-js/diaspore.yaml

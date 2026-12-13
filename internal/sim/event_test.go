@@ -39,6 +39,15 @@ func TestConstructorsSetOnlyTheirFields(t *testing.T) {
 			Event{Time: 20, Kind: EventTimer, Node: "n1", Timer: TimerData{ID: "election", Gen: 3}}},
 		{NewCrash(30, "n2"), Event{Time: 30, Kind: EventCrash, Node: "n2"}},
 		{NewStart(40, "n2"), Event{Time: 40, Kind: EventStart, Node: "n2"}},
+		{NewClientTimeout(50, "c1", 7),
+			Event{Time: 50, Kind: EventClientTimeout, Node: "c1", ClientTimeout: ClientTimeoutData{Req: 7}}},
+	}
+	p := NewPartition(50, 2, [][]string{{"n1"}, {"n2"}})
+	if p.Kind != EventPartition || p.Time != 50 || p.Node != "" || p.Partition.Rule != 2 || len(p.Partition.Groups) != 2 {
+		t.Errorf("NewPartition = %+v", p)
+	}
+	if h := NewHeal(60, 2, nil); h.Kind != EventHeal || h.Partition.Rule != 2 {
+		t.Errorf("NewHeal = %+v", h)
 	}
 	for _, c := range cases {
 		if c.got != c.want {
@@ -49,12 +58,15 @@ func TestConstructorsSetOnlyTheirFields(t *testing.T) {
 
 func TestEventKindString(t *testing.T) {
 	cases := map[EventKind]string{
-		EventMessage: "message",
-		EventTimer:   "timer",
-		EventCrash:   "crash",
-		EventStart:   "start",
-		0:            "EventKind(0)",
-		99:           "EventKind(99)",
+		EventMessage:       "message",
+		EventTimer:         "timer",
+		EventCrash:         "crash",
+		EventStart:         "start",
+		EventClientTimeout: "client-timeout",
+		EventPartition:     "partition",
+		EventHeal:          "heal",
+		0:                  "EventKind(0)",
+		99:                 "EventKind(99)",
 	}
 	for k, want := range cases {
 		if got := k.String(); got != want {

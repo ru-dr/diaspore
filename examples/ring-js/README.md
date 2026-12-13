@@ -19,13 +19,19 @@ node examples/ring-js/ring.js 9
 
 The argument is the hop limit (default 9). On its own it waits for events on stdin, so it's normally started by Diaspore.
 
+`diaspore.yaml` here runs three of them. To check they're deterministic, from the repo root:
+
+```bash
+go run ./cmd/diaspore check-determinism -seed 42 -config examples/ring-js/diaspore.yaml
+```
+
 ## Tests
 
 - `TestMixedLanguageRing` in `internal/lockstep` runs a ring of four: n1 and n3 in Go, n2 and n4 in JavaScript.
   - It checks every hop lands at the virtual time worked out on paper.
   - It checks five runs of the same seed produce identical logs.
 - The test skips when Node isn't installed, but fails in CI, so CI always runs the mixed cluster.
-- Once `check-determinism` exists (CP12), it replaces the five-run check.
+- `TestRingJSPassesCheckDeterminism` in `cmd/diaspore` runs `check-determinism` on this folder's `diaspore.yaml`, and CI runs the same command on every commit.
 
 ## Determinism traps in JavaScript
 
