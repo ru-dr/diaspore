@@ -17,7 +17,7 @@ E2's folder is named `e5-scaling-up` because it was built before CP20 existed, w
 
 ## E1: Find and replay
 
-> **To fill in.** Everything E1 needs is built. `diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500` writes a `.pappus` per failing seed and `sweep.json`; `diaspore replay <file>` exits 0 when the trace hash matches. A first sweep of seeds 1 to 500 with the default config found the flush bug in 61 seeds, and the first `.pappus` replayed with the same hash three times in a row (ADR 0028).
+> **To fill in.** Everything E1 needs is built. `diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500` writes a `.pappus` per failing seed and `sweep.json`; `diaspore replay <file>` exits 0 when the trace hash matches. A first sweep of seeds 1 to 500 with the default config found the flush bug in 61 seeds, and the first `.pappus` replayed with the same hash three times in a row (ADR 0028). With `linearizability` added to the config, the same sweep finds 62. ADR 0032 has a ready comparison of the two checkers over 500 seeds per setup: linearizability never raises a false alarm, fails every run acked-writes fails, and finds 74 more failing seeds of the stale-reads bug.
 
 ### Purpose, tradeoff, limits
 

@@ -23,5 +23,6 @@ faults:
     nodes: [n1]
 checkers:
   - acked-writes
+  - linearizability # also catches reads that go backwards (ADR 0032)
 run:
   duration: 60s

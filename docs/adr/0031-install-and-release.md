@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-12. The release itself waits for CP21, the last must-have before v0.1.0.
+Accepted, 2026-12-12. CP21, the last must-have before v0.1.0, is done (ADR 0032).
 
 ## Context
 

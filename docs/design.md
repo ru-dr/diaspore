@@ -264,7 +264,7 @@ diaspore/
 │   ├── check/
 │   │   ├── check.go                 CP18, the checker interface
 │   │   ├── ackedwrites.go           CP18 (ADR 0024)
-│   │   └── linearizable.go          CP21
+│   │   └── linearizable.go          CP21 (ADR 0032)
 │   ├── pappus/pappus.go             CP19 (ADR 0028)
 │   └── dandelion/
 │       ├── sweep.go                 CP19, parallel in CP20 (ADR 0029)

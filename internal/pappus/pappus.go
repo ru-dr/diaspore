@@ -63,7 +63,7 @@ func Describe(res run.Result, runErr error) (Failure, bool) {
 			continue
 		}
 		v := c.Violations[0]
-		return Failure{Checker: c.Checker, Time: uint64(v.Get.End), Reason: v.String(), Count: len(c.Violations)}, true
+		return Failure{Checker: c.Checker, Time: uint64(v.At()), Reason: v.String(), Count: len(c.Violations)}, true
 	}
 	return Failure{}, false
 }

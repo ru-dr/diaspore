@@ -24,7 +24,7 @@ run in parallel.
 | 6 | CP17 kvnode floret | HK | CP10, CP11 |
 | 7 | CP15 Crash + partition | Ash | CP11, CP14 |
 | 7 | CP18 Acked-writes checker | HK | CP16, CP17 |
-| 7 | CP21 Linearizability | HK | CP16 |
+| 7 | CP21 Linearizability | Rudra | CP16 |
 | 8 | CP19 Pappus + sweep | Rudra | CP5, CP14, CP18 |
 | 9 | CP20 Parallel sweep | Rudra | CP19 |
 | 10 | CP24 Coordinator + workers | Rudra | CP20 |
