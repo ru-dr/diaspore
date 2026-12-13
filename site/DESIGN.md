@@ -20,6 +20,8 @@ Light only: there is no dark theme and no theme switch, except on the architectu
 
 The architecture page has two exceptions. It has a light and dark switch (it follows the system until you pick one, and remembers your pick); the dark tokens are swapped inside the board only (`.atlas-dark` in `globals.css`). And each group of boxes takes one seed ramp, in the order a run flows: green for Setup, amber for the Diaspore core, violet for Florets and protocol, coral for Results. The colour sits in mosaic cells (a strip on each box, a pinch by each group and in the side panel), in the group frame and as a faint zone tint. Text stays Ink and muted.
 
+The board sits on a canvas of small square dots (`faint`, at 28px) that pans and zooms with it. Boxes, zones, tags and panels are square. Link labels are tags (a `card` box with a `line` border) and wrap to two lines when a link is too short to show its line and arrowhead around a one-line tag. Layouts (Map, Flow, Grid, Stack, and Auto, which picks the one closest to the screen's shape) only move whole groups; boxes keep their places inside a group, and the move is animated with `ease-out-expo`. "Trace a run" steps through one run, part by part, lighting each step's links in its group's colour.
+
 | Token | Value | Use |
 |---|---|---|
 | `paper` | `#F5F4F0` | Page ground, and the ground under every mosaic |
