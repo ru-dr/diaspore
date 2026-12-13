@@ -119,7 +119,10 @@ function edgeGeometry(e: Edge, pos: Pos) {
   const d = e.bend ? `M${p.x},${p.y} Q${cx},${cy} ${q.x},${q.y}` : `M${p.x},${p.y} L${q.x},${q.y}`;
   const lx = e.bend ? 0.25 * p.x + 0.5 * cx + 0.25 * q.x : (p.x + q.x) / 2;
   const ly = e.bend ? 0.25 * p.y + 0.5 * cy + 0.25 * q.y : (p.y + q.y) / 2;
-  return { d, lx, ly, len: Math.hypot(q.x - p.x, q.y - p.y), vertical: Math.abs(q.y - p.y) > Math.abs(q.x - p.x) };
+  const at = (t: number) => e.bend
+    ? { x: (1 - t) * (1 - t) * p.x + 2 * (1 - t) * t * cx + t * t * q.x, y: (1 - t) * (1 - t) * p.y + 2 * (1 - t) * t * cy + t * t * q.y }
+    : { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+  return { d, lx, ly, at, len: Math.hypot(q.x - p.x, q.y - p.y), vertical: Math.abs(q.y - p.y) > Math.abs(q.x - p.x) };
 }
 
 // Link labels are tags: one line when the link has room for the tag plus some line and the
@@ -133,9 +136,36 @@ function tagLines(label: string, room: number): string[] {
   return [label.slice(0, best), label.slice(best + 1)];
 }
 
-function Tag({ x, y, label, room, on }: { x: number; y: number; label: string; room: number; on: boolean }) {
+function tagSize(label: string, room: number) {
   const lines = tagLines(label, room);
-  const w = Math.max(...lines.map((l) => l.length)) * CH + 16, h = lines.length * LLINE + 8;
+  return { lines, w: Math.max(...lines.map((l) => l.length)) * CH + 16, h: lines.length * LLINE + 8 };
+}
+
+type Placed = { e: Edge; x: number; y: number; lines: string[]; w: number; h: number };
+
+// Place each tag at the first spot along its link that overlaps no placed tag and no box:
+// the middle first, then further out on either side. Lit links go first so they get the middle.
+function placeTags(edges: Edge[], pos: Pos, lit: (e: Edge) => boolean): Placed[] {
+  const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }, m: number) =>
+    Math.abs(a.x - b.x) * 2 < a.w + b.w + m && Math.abs(a.y - b.y) * 2 < a.h + b.h + m;
+  const boxes = NODES.map((n) => ({ x: pos[n.id].x, y: pos[n.id].y, w: W, h: H }));
+  const out: Placed[] = [];
+  const order = [...edges].sort((a, b) => Number(lit(b)) - Number(lit(a)));
+  for (const e of order) {
+    const g = edgeGeometry(e, pos);
+    const { lines, w, h } = tagSize(e.label, g.vertical ? Infinity : g.len - 70);
+    let best: Placed | null = null;
+    for (const t of [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75, 0.18, 0.82]) {
+      const c = g.at(t);
+      const r = { x: c.x, y: c.y, w, h };
+      if (!out.some((o) => hit(o, r, 8)) && !boxes.some((b) => hit(b, r, 4))) { best = { e, x: c.x, y: c.y, lines, w, h }; break; }
+    }
+    out.push(best ?? { e, x: g.lx, y: g.ly, lines, w, h });
+  }
+  return out;
+}
+
+function Tag({ x, y, lines, w, h, on }: { x: number; y: number; lines: string[]; w: number; h: number; on: boolean }) {
   return (
     <g>
       <rect x={x - w / 2} y={y - h / 2} width={w} height={h} fill="var(--c-card)" stroke={on ? "var(--c-ink)" : "var(--c-line)"} strokeWidth={on ? 1.5 : 1} />
@@ -144,6 +174,32 @@ function Tag({ x, y, label, room, on }: { x: number; y: number; label: string; r
         {lines.map((l, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : LLINE}>{l}</tspan>)}
       </text>
     </g>
+  );
+}
+
+// Box text fits the box: a long subtitle wraps at the space nearest the middle, and any line
+// still too wide is set smaller. Widths are estimates from the font's average glyph width.
+const INNER = W - H / 6 - 28; // box width less the cell strip and padding
+function split(t: string): string[] {
+  const mid = t.length / 2;
+  let best = -1;
+  for (let i = 0; i < t.length; i++) if (t[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return best < 0 ? [t] : [t.slice(0, best).replace(/ ·$/, ""), t.slice(best + 1)];
+}
+const fit = (t: string, size: number, glyph: number) => Math.min(size, INNER / (t.length * glyph));
+
+function BoxText({ x, y, label, sub }: { x: number; y: number; label: string; sub: string }) {
+  const subs = sub.length * 14 * 0.52 > INNER ? split(sub) : [sub];
+  const two = subs.length > 1;
+  const ls = fit(label, 19, 0.56);
+  const ss = Math.min(...subs.map((l) => fit(l, 14, 0.52)));
+  return (
+    <>
+      <text x={x} y={y - (two ? 15 : 8)} textAnchor="middle" className="fill-ink font-sans" fontSize={ls} fontWeight={600}>{label}</text>
+      <text x={x} y={y + (two ? 9 : 18)} textAnchor="middle" className="fill-muted font-sans" fontSize={ss}>
+        {subs.map((l, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : 17}>{l}</tspan>)}
+      </text>
+    </>
   );
 }
 
@@ -384,14 +440,11 @@ export function Board({ logo, logoDark }: { logo: string; logoDark: string }) {
                 opacity={dim && !on ? 0.25 : 1} />
             );
           })}
-          {shown.map((e) => {
-            const { lx, ly, len, vertical } = edgeGeometry(e, pos);
-            const on = linked(e);
-            // room along the link for the tag: its length less the arrowheads and a stretch of line
-            const room = vertical ? Infinity : len - 70;
+          {placeTags(shown, pos, linked).map((t) => {
+            const on = linked(t.e);
             return (
-              <g key={`l-${e.from}-${e.to}`} opacity={dim && !on ? 0.25 : 1}>
-                <Tag x={lx} y={ly} label={e.label} room={room} on={on} />
+              <g key={`l-${t.e.from}-${t.e.to}`} opacity={dim && !on ? 0.25 : 1}>
+                <Tag x={t.x} y={t.y} lines={t.lines} w={t.w} h={t.h} on={on} />
               </g>
             );
           })}
@@ -406,8 +459,7 @@ export function Board({ logo, logoDark }: { logo: string; logoDark: string }) {
                 <rect x={p.x - W / 2} y={p.y - H / 2} width={W} height={H} fill="var(--c-card)"
                   stroke={on ? zoneRamp(n.g)[0] : "var(--c-line)"} strokeWidth={on ? 3 : 1.5} />
                 <Cells x={p.x - W / 2} y={p.y - H / 2} size={H / 6} cols={1} rows={6} ramp={zoneRamp(n.g)} seed={n.id} />
-                <text x={p.x + 6} y={p.y - 8} textAnchor="middle" className="fill-ink font-sans" fontSize={19} fontWeight={600}>{n.label}</text>
-                <text x={p.x + 6} y={p.y + 18} textAnchor="middle" className="fill-muted font-sans" fontSize={14}>{n.sub}</text>
+                <BoxText x={p.x + H / 12} y={p.y} label={n.label} sub={n.sub} />
                 {tourNode && seen?.has(n.id) && (
                   <text x={p.x + W / 2 - 10} y={p.y - H / 2 + 18} textAnchor="end" className="fill-muted font-mono" fontSize={12}>
                     {TOUR.findIndex((t) => t.id === n.id) + 1}
@@ -419,38 +471,38 @@ export function Board({ logo, logoDark }: { logo: string; logoDark: string }) {
         </g>
       </svg>
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-3 p-3">
-        <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} aria-label="Diaspore home" className={`pointer-events-auto flex items-center gap-3 border border-line bg-card py-1.5 pl-2 pr-4 ${shadow}`}>
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-3">
+        <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} aria-label="Diaspore home" className={`pointer-events-auto flex shrink-0 items-center gap-3 border border-line bg-card py-1.5 pl-2 pr-4 ${shadow}`}>
           <span className="block leading-none text-ink [&_svg]:h-10 [&_svg]:w-auto" dangerouslySetInnerHTML={{ __html: dark ? logoDark : logo }} />
           <span className="h-6 w-px bg-line" />
           <span className="text-[15px] text-muted">Architecture</span>
         </a>
-        <div className={`pointer-events-auto flex flex-wrap items-center gap-1 border border-line bg-card p-1 text-[14px] font-medium ${shadow}`}>
+        <div className={`pointer-events-auto ml-auto flex max-w-full items-center gap-0.5 overflow-x-auto whitespace-nowrap border border-line bg-card p-1 text-[13.5px] font-medium [scrollbar-width:none] ${shadow}`}>
           <button
-            className={`h-9 px-3.5 ${step !== null ? "bg-ink text-paper" : "hover:bg-paper"}`}
+            className={`h-9 shrink-0 px-3 ${step !== null ? "bg-ink text-paper" : "hover:bg-paper"}`}
             onClick={() => { if (step === null) { setSel(null); setStep(0); setPlaying(true); } else { setStep(null); setPlaying(false); } }}
             aria-pressed={step !== null}
           >
             {step !== null ? "■ Stop trace" : "▶ Trace a run"}
           </button>
-          <span className="mx-1 h-5 w-px bg-line" />
-          <div className="flex" role="group" aria-label="Layout">
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
+          <div className="flex shrink-0" role="group" aria-label="Layout">
             {(["auto", ...LAYOUTS] as const).map((l) => (
               <button key={l} onClick={() => setChoice(l)} aria-pressed={choice === l}
-                className={`h-9 px-2.5 ${choice === l ? "bg-ink text-paper" : "hover:bg-paper"}`}
+                className={`h-9 shrink-0 px-2 ${choice === l ? "bg-ink text-paper" : "hover:bg-paper"}`}
                 title={l === "auto" ? `Fits the screen (now ${LAYOUT_LABEL[layout]})` : undefined}>
                 {LAYOUT_LABEL[l]}
               </button>
             ))}
           </div>
-          <span className="mx-1 h-5 w-px bg-line" />
-          <button className="h-9 px-2.5 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.max(0.12, v.k / 1.25) }))} aria-label="Zoom out">−</button>
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
+          <button className="h-9 shrink-0 px-2 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.max(0.12, v.k / 1.25) }))} aria-label="Zoom out">−</button>
           <span className="min-w-11 text-center font-mono text-[12px] text-muted tabular-nums">{Math.round(view.k * 100)}%</span>
-          <button className="h-9 px-2.5 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.min(2.5, v.k * 1.25) }))} aria-label="Zoom in">+</button>
-          <button className="h-9 px-2.5 hover:bg-paper" onClick={() => go(layout)}>Fit</button>
-          <span className="mx-1 h-5 w-px bg-line" />
-          <button className={`h-9 px-2.5 ${allLinks ? "bg-ink text-paper" : "hover:bg-paper"}`} onClick={() => setAllLinks((a) => !a)} aria-pressed={allLinks}>All links</button>
-          <button className="h-9 px-2.5 hover:bg-paper" onClick={() => setDark((d) => { localStorage.setItem("atlas-theme", d ? "light" : "dark"); return !d; })}
+          <button className="h-9 shrink-0 px-2 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.min(2.5, v.k * 1.25) }))} aria-label="Zoom in">+</button>
+          <button className="h-9 shrink-0 px-2 hover:bg-paper" onClick={() => go(layout)}>Fit</button>
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-line" />
+          <button className={`h-9 shrink-0 px-2 ${allLinks ? "bg-ink text-paper" : "hover:bg-paper"}`} onClick={() => setAllLinks((a) => !a)} aria-pressed={allLinks}>All links</button>
+          <button className="h-9 shrink-0 px-2 hover:bg-paper" onClick={() => setDark((d) => { localStorage.setItem("atlas-theme", d ? "light" : "dark"); return !d; })}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
             {dark ? "☀" : "☾"}
           </button>
