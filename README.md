@@ -12,9 +12,9 @@ Deterministic simulation and failure search for distributed systems.
 
 [![Go](https://shieldcn.dev/badge/Go-1.27.1-00ADD8.svg?logo=go&logoColor=white)](https://go.dev)
 [![License](https://shieldcn.dev/badge/license-MIT-black.svg)](LICENSE)
-[![Status](https://shieldcn.dev/badge/status-in_development-orange.svg)](docs/plan.md)
+[![Release](https://shieldcn.dev/badge/release-v0.1.0-green.svg)](https://github.com/ru-dr/diaspore/releases)
 
-[How it works](#how-it-works) · [CLI](#cli) · [Protocol](#the-protocol) · [Roadmap](#roadmap) · [Docs](#documentation)
+[Course submission](#course-submission) · [How it works](#how-it-works) · [CLI](#cli) · [Protocol](#the-protocol) · [Roadmap](#roadmap) · [Docs](#documentation)
 
 </div>
 
@@ -27,12 +27,38 @@ merely avoided.
 Diaspore pulls every source of that randomness into one place and drives it from a single seed.
 Same seed, same execution, as long as the florets follow the rules below. A bug stops being an anecdote and becomes an address.
 
-> **Status:** in development. The deterministic core, floret protocol v1, the lockstep process
-> driver with timers, storage, and crash and restart, the simulated network with delay, drop,
-> duplicate, crash, and partition faults, the seeded workload and history, the acked-writes
-> and linearizability checkers, the example key-value floret, `diaspore.yaml`, and every command: `run`, `dandelion`
-> on one machine or across machines, `replay`, and `check-determinism` are built and tested. The
-> [plan](docs/plan.md) tracks progress.
+> **Status:** v0.1.0, released December 13, 2026. The deterministic core, floret protocol v1,
+> the lockstep process driver with timers, storage, and crash and restart, the simulated network
+> with delay, drop, duplicate, crash, and partition faults, the seeded workload and history, the
+> acked-writes and linearizability checkers, the example key-value floret, `diaspore.yaml`, and
+> every command: `run`, `dandelion` on one machine or across machines, `replay`, and
+> `check-determinism` are built and tested. The [plan](docs/plan.md) shows how we got there.
+
+---
+
+## Course submission
+
+Diaspore is our final project for CS 6650, Building Scalable Distributed Systems, at
+Northeastern University (Fall 2026), built by Rudra Patel, Aishwarya Rajmohan, and Harikrishna
+Nagarajan. All three of us contributed code, reviews, experiments, and docs throughout.
+
+**Why we built it.** The worst bugs in distributed systems need a crash or a delayed message at
+exactly the wrong moment. They show up once in hundreds of runs, can't be reproduced, and end
+up as flaky tests or production incidents. Deterministic simulation fixes that, but today it
+mostly lives inside large companies' own codebases, such as FoundationDB and TigerBeetle. We
+wanted to build it ourselves, as an open tool any team can point at nodes in any language, and
+to see the course's ideas up close: event ordering without a shared clock, partial failure,
+and scaling work out across machines.
+
+Every graded part, in this repository and in the ZIP on Canvas:
+
+| Part | Where |
+|---|---|
+| **Code** | This repository. The history is in the [commits](https://github.com/ru-dr/diaspore/commits/main) and [pull requests](https://github.com/ru-dr/diaspore/pulls?q=is%3Apr); every decision is in [`docs/adr`](docs/adr). The experiment code is in [`experiments/`](experiments). |
+| **Project management** | [`docs/project-management.md`](docs/project-management.md): how we broke the problem down, who worked on what, how the design changed, and the problems along the way. Tracking: [`docs/plan.md`](docs/plan.md) and [`docs/checkpoint-order.md`](docs/checkpoint-order.md). |
+| **Experiments** | `experiments/REPORT.pdf` (source: [`experiments/REPORT.md`](experiments/REPORT.md)). Code and raw data for each experiment are in its folder under [`experiments/`](experiments). |
+| **Community engagement** | Posted on Piazza, in the project folder: our experiments report, and the three projects closest to ours. |
+| **Presentation slides** | [`docs/slides.pdf`](docs/slides.pdf) |
 
 ---
 
@@ -278,6 +304,7 @@ The full reference, including terms deliberately rejected, is in
 | [`docs/design.md`](docs/design.md) | The pieces, the event model, the decisions, and why |
 | [`PROTOCOL.md`](PROTOCOL.md) | The floret protocol v1: every event and reply, with examples |
 | [`docs/plan.md`](docs/plan.md) | Schedule, checkpoint tracker, milestones, and gates |
+| [`docs/project-management.md`](docs/project-management.md) | How we broke the problem down, who worked on what, and the problems along the way |
 | [`docs/checkpoint-order.md`](docs/checkpoint-order.md) | Who owns each checkpoint and what it waits on |
 | [`docs/findings.md`](docs/findings.md) | Seeds that broke checkers, and why |
 | [`docs/adr`](docs/adr) | Architecture decision records, one decision each |
@@ -286,7 +313,7 @@ The full reference, including terms deliberately rejected, is in
 | [`docs/naming.md`](docs/naming.md) | Naming reference, including terms deliberately rejected |
 | [`docs/brand-guide.md`](docs/brand-guide.md) | Logo, color, gradient, and usage rules, with all brand assets |
 | [Site](https://ru-dr.github.io/diaspore/) ([`site`](site)) | The Diaspore website: a one-page overview, built with Next.js |
-| [Atlas](https://ru-dr.github.io/diaspore/atlas/) ([`site/public/atlas`](site/public/atlas)) | Interactive map of every component: inputs, outputs, code, and examples |
+| [Architecture](https://ru-dr.github.io/diaspore/architecture/) ([`site/app/architecture`](site/app/architecture)) | Architecture map of every component: inputs, outputs, connections, code, and examples |
 
 ---
 

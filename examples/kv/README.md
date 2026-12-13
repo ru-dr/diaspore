@@ -26,9 +26,9 @@ The primary keeps new writes in memory and saves them to `store` only when its `
 
 ### stale-reads: reads from a replica that is behind
 
-A follower answers a get from its own copy and does not forward it. The primary acks a put once one follower confirms, so the other follower may not have the write yet. A client that hears `put_ok` and then reads from that follower gets the old value. No write is ever lost: the follower gets it a moment later, so the read is only late.
+A follower answers a get from its own copy and does not forward it. The primary acks a put once one follower confirms, so the other follower may not have the write yet. A client that hears `put_ok` and then reads from that follower gets the old value. Usually the follower gets the write a moment later, so the read is only late. But a follower applies replicates in the order they arrive, so a slow, older replicate can overwrite a newer value, and the follower keeps returning the older one until the next write to that key.
 
-It needs no crash. It needs one `replicate` to be slower than the round trip to the other follower plus the client's next request. With 1-20 ms delays on every message that almost never happens. With one message in ten delayed 50-150 ms it happens in a few seeds.
+It needs no crash. It needs one `replicate` to be slower than the round trip to the other follower plus the client's next request. With only the 1-20 ms base delay it happens in about a third of seeds (176 of 500 in E1), mostly caught by `linearizability`. With one message in ten delayed 50-150 ms it happens in about 95% of seeds.
 
 With `-bug none`, the primary saves each write in the same reply that sends it to the followers, before any follower can confirm, and every get goes to the primary.
 

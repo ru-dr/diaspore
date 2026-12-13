@@ -1,8 +1,12 @@
 # Diaspore site
 
 The Diaspore website, live at <https://ru-dr.github.io/diaspore/>. For now it is a single
-landing page. The [Atlas](public/atlas) is served from the same site at
-`/atlas/`, but the landing page does not link to it.
+landing page. The architecture diagram is the
+`/architecture/` page ([`app/architecture`](app/architecture)), linked from the nav, the hero and
+the footer: click a component to see what it takes, what it gives, and its code; "Trace a run" walks through one run step by step; the layout buttons rearrange the groups to fit the screen. Its content is in
+[`app/architecture/data.ts`](app/architecture/data.ts). The old `/atlas/` address shows the same page.
+
+The social preview images (`og/home.png`, `og/architecture.png`, 1200×630) are drawn at build time from [`lib/og.tsx`](lib/og.tsx) by the routes in [`app/og`](app/og): the nav lockup, a title, a line of text and the seed as a large mosaic in the hero's style (a violet block where it shows as a heat map, a thin frame where its cells show bare), on a dark dotted ground.
 
 Built with Next.js as a static export (`output: "export"`), so GitHub Pages serves plain files.
 

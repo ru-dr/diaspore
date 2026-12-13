@@ -19,8 +19,8 @@ export const metadata: Metadata = {
     ],
     apple: `${base}/brand/apple-touch-icon.png`,
   },
-  openGraph: { title, description, type: "website", url: `${base}/`, images: [`${base}/brand/social-preview.png`] },
-  twitter: { card: "summary_large_image", title, description, images: [`${base}/brand/social-preview.png`] },
+  openGraph: { title, description, type: "website", url: `${base}/`, images: [{ url: `${base}/og/home.png`, width: 1200, height: 630, alt: title }] },
+  twitter: { card: "summary_large_image", title, description, images: [`${base}/og/home.png`] },
 };
 
 export const viewport: Viewport = {
