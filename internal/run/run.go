@@ -3,8 +3,6 @@
 package run
 
 import (
-	"errors"
-	"fmt"
 	"io"
 
 	"github.com/ru-dr/diaspore/internal/capitulum"
@@ -20,9 +18,6 @@ import (
 	"github.com/ru-dr/diaspore/internal/vtime"
 	"github.com/ru-dr/diaspore/internal/workload"
 )
-
-// ErrNotBuilt means the config asks for something a later checkpoint adds. A run never silently skips part of a config.
-var ErrNotBuilt = errors.New("not built yet")
 
 // Options says where a run's outputs go. The zero Options keeps only the trace hash.
 type Options struct {
@@ -53,9 +48,6 @@ func (r Result) Failed() bool {
 
 // Seed runs cfg with master seed s: every node starts at time 0 and the run lasts cfg.Run.Duration of virtual time.
 func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
-	if err := supported(cfg); err != nil {
-		return Result{}, err
-	}
 	seeds := seed.NewSource(s)
 	net, err := network.New(seeds, span(cfg.Network.Delay), rules(cfg.Faults))
 	if err != nil {
@@ -164,16 +156,6 @@ func Seed(cfg *config.Config, s uint64, opt Options) (Result, error) {
 		return out, finishErr
 	}
 	return out, tw.Err()
-}
-
-// supported refuses the parts of a config that later checkpoints build.
-func supported(cfg *config.Config) error {
-	for i, name := range cfg.Checkers {
-		if name == config.CheckLinearizability {
-			return fmt.Errorf("run: checkers[%d]: %s is %w (CP21)", i, name, ErrNotBuilt)
-		}
-	}
-	return nil
 }
 
 func span(r config.Range) network.Span {

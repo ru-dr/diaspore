@@ -2,7 +2,6 @@ package run
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -117,16 +116,6 @@ func TestDropStopsTheRing(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), `"kind":"drop"`) || !strings.Contains(buf.String(), `"rule":0`) {
 		t.Fatalf("the drop and its rule should be in the trace:\n%s", buf.String())
-	}
-}
-
-func TestRefusesWhatIsNotBuilt(t *testing.T) {
-	for name, extra := range map[string]string{
-		"linearizability": "workload: {type: kv, clients: 1, ops: 1}\ncheckers: [linearizability]\n",
-	} {
-		if _, err := Seed(ringConfig(t, extra), 1, Options{}); !errors.Is(err, ErrNotBuilt) {
-			t.Errorf("%s: want ErrNotBuilt, got %v", name, err)
-		}
 	}
 }
 
@@ -468,4 +457,50 @@ func deref(p *string) string {
 		return "<none>"
 	}
 	return *p
+}
+
+// TestLinearizabilityChecker is CP21's done-when: the checker is turned on by name in the config. Both planted bugs
+// fail it on some seed, and the correct floret never does, under every message fault and crashes at once (ADR 0032).
+func TestLinearizabilityChecker(t *testing.T) {
+	const slow = "faults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\n"
+	const crash = "faults:\n  - fault: crash\n    every: 500ms-2s\n    restart_after: 100ms-1s\n    nodes: [n1]\n"
+	const all = "faults:\n  - fault: delay\n    chance: 0.1\n    amount: 50ms-150ms\n  - fault: drop\n    chance: 0.05\n" +
+		"  - fault: duplicate\n    chance: 0.1\n  - fault: crash\n    every: 500ms-2s\n    restart_after: 100ms-1s\n    nodes: [n1]\n"
+	const checkers = "checkers: [acked-writes, linearizability]\n"
+	for _, c := range []struct {
+		bug, faults string
+		seeds       uint64
+		wantFail    bool
+	}{
+		{"stale-reads", slow, 10, true},
+		{"flush", crash, 20, true},
+		{"none", all, 100, false},
+	} {
+		linFailed, ackedOnly := 0, 0
+		for seed := uint64(1); seed <= c.seeds; seed++ {
+			res, err := Seed(kvnodeConfig(t, c.bug, 3, c.faults+checkers), seed, Options{})
+			if err != nil {
+				t.Fatalf("%s seed %d: %v", c.bug, seed, err)
+			}
+			if len(res.Checks) != 2 || res.Checks[1].Checker != "linearizability" {
+				t.Fatalf("%s seed %d: want acked-writes and linearizability results, got %+v", c.bug, seed, res.Checks)
+			}
+			acked, lin := !res.Checks[0].Passed(), !res.Checks[1].Passed()
+			if lin {
+				linFailed++
+				if !c.wantFail {
+					t.Errorf("%s seed %d: false alarm: %v", c.bug, seed, res.Checks[1].Violations[0])
+				}
+			}
+			// Linearizability is the stronger rule: every history acked-writes rejects, it rejects too.
+			if acked && !lin {
+				ackedOnly++
+				t.Errorf("%s seed %d: acked-writes failed but linearizability passed: %v", c.bug, seed, res.Checks[0].Violations[0])
+			}
+		}
+		if c.wantFail && linFailed == 0 {
+			t.Errorf("%s: no seed in 1-%d failed linearizability", c.bug, c.seeds)
+		}
+		t.Logf("%s: %d of %d seeds failed linearizability", c.bug, linFailed, c.seeds)
+	}
 }

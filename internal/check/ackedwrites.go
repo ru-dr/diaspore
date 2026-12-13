@@ -4,16 +4,20 @@ package check
 import (
 	"fmt"
 
+	"github.com/ru-dr/diaspore/internal/vtime"
 	"github.com/ru-dr/diaspore/internal/workload"
 )
 
-// Violation is one get that broke the acked-writes rule.
-type Violation struct {
+// AckedViolation is one get that broke the acked-writes rule.
+type AckedViolation struct {
 	Get   workload.Entry // the get that read the wrong thing
 	Acked workload.Entry // the acked put it should have seen, or something newer
 }
 
-func (v Violation) String() string {
+// At is when the get that broke the rule ended.
+func (v AckedViolation) At() vtime.Time { return v.Get.End }
+
+func (v AckedViolation) String() string {
 	read := "nothing"
 	if v.Get.Value != nil {
 		read = fmt.Sprintf("%q", *v.Get.Value)
@@ -29,14 +33,14 @@ func (v Violation) String() string {
 // before W, and G is not before P. See before for what before means. Gets that did not end ok read nothing
 // and are skipped.
 // It returns every violation, in history order; none means the history passes.
-func AckedWrites(history []workload.Entry) []Violation {
+func AckedWrites(history []workload.Entry) []AckedViolation {
 	puts := map[string][]workload.Entry{} // by key
 	for _, e := range history {
 		if e.Op == workload.OpPut {
 			puts[e.Key] = append(puts[e.Key], e)
 		}
 	}
-	var out []Violation
+	var out []AckedViolation
 	for _, g := range history {
 		if g.Op != workload.OpGet || g.Outcome != workload.OK {
 			continue
@@ -56,7 +60,7 @@ func AckedWrites(history []workload.Entry) []Violation {
 			}
 		}
 		if missed != nil {
-			out = append(out, Violation{Get: g, Acked: *missed})
+			out = append(out, AckedViolation{Get: g, Acked: *missed})
 		}
 	}
 	return out
