@@ -20,3 +20,4 @@ bin/
 .env
 .DS_Store
 __pycache__/
+/experiments/e1-find-and-replay/results/seeds.csv

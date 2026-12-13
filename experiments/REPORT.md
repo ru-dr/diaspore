@@ -2,11 +2,11 @@
 
 The source for the experiments PDF (rubric part 3, at most 5 pages). Each experiment gives its purpose, the tradeoff, and the limits; the results with charts; and an analysis. The code and raw data for each one are in its folder under `experiments/`.
 
-The liftoff planned four experiments. E2, E3 and E4 are done; E3 ran on one machine at a time (see its limits). E1 has its purpose and tradeoff filled in, plus what to run and what to report. Everything it needs is built: `diaspore dandelion` and `replay` (CP19, CP20).
+The liftoff planned four experiments. All four are done; E3 ran on one machine at a time (see its limits).
 
 | ID | Question | Status | Folder |
 |---|---|---|---|
-| E1 | Does a sweep find the planted bugs, and does the replay match? | Ready to run | `experiments/e1-find-and-replay` (to create) |
+| E1 | Does a sweep find the planted bugs, and does the replay match? | Done | `experiments/e1-find-and-replay` |
 | E2 | How do seeds per second grow with workers on one machine? | Done | `experiments/e5-scaling-up` |
 | E3 | How do seeds per second grow across machines, and what does a dead worker cost? | Done on one machine; the two-machine run is a limit | `experiments/e3-scaling-out` |
 | E4 | What does running one event at a time cost? | Done | `experiments/e4-lockstep` |
@@ -17,37 +17,64 @@ E2's folder is named `e5-scaling-up` because it was built before CP20 existed, w
 
 ## E1: Find and replay
 
-> **To fill in.** Everything E1 needs is built. `diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500` writes a `.pappus` per failing seed and `sweep.json`; `diaspore replay <file>` exits 0 when the trace hash matches. A first sweep of seeds 1 to 500 with the default config found the flush bug in 61 seeds, and the first `.pappus` replayed with the same hash three times in a row (ADR 0028). With `linearizability` added to the config, the same sweep finds 62. ADR 0032 has a ready comparison of the two checkers over 500 seeds per setup: linearizability never raises a false alarm, fails every run acked-writes fails, and finds 74 more failing seeds of the stale-reads bug.
+Code and data: `experiments/e1-find-and-replay` (`main.go` runs the sweeps, `replay.sh` replays every failing seed, `plot.py` draws the charts).
 
 ### Purpose, tradeoff, limits
 
-- **Purpose:** show that Diaspore does its main job. A sweep over seeds finds each planted bug in `examples/kv`, and each failing seed replays to the same trace hash.
+- **Purpose:** show that Diaspore does its main job. A sweep over seeds finds each planted bug in `examples/kv`, the correct floret never fails, and each failing seed replays to the same trace hash.
 - **Tradeoff:** more faults find bugs sooner, but the failures get noisier and harder to read. Fewer faults give clean failures, but you need more seeds to hit one.
-- **Limits:** _(fill in: two known, planted bugs; one example system; the replay stand-in if CP19 isn't used)_
-
-### What to run
-
-- **Bugs:**
-  - `-bug flush`, which needs a crash rule, since it loses acked writes when the leader crashes
-  - `-bug stale-reads`, which needs slow messages
-  - `-bug none` as the control, which should never fail
-- **Fault mixes, light to heavy:** for example, delay only; delay and drop; delay, drop, duplicate, and crash. Keep the `acked-writes` checker on.
-- **Per mix, record:**
-  - the seeds until the first failure
-  - the share of seeds that fail
-  - the violations per failing run, as a measure of how noisy it is
-- **Replay:** run `diaspore replay` on every `.pappus` and report the hash-match rate.
-- `run.Result.Failed()` and `run.Result.Checks` give the checker result. `experiments/e5-scaling-up/main.go` is a working sweep harness to start from.
+- **Setup:**
+  - `examples/kv` as shipped: 3 nodes, 3 clients, 200 ops, 1-20 ms base delay, 60 s run, both checkers (`acked-writes` and `linearizability`).
+  - 3 bugs: `flush` (the primary acks a write before saving it), `stale-reads` (followers answer reads from their own copy), and `none` as the control.
+  - 6 fault mixes, light to heavy, on top of the base delay: base (nothing extra); slow (10% of messages delayed 50-150 ms); slow + drop (5%); slow + drop + duplicate (5%); crash (n1 every 1-4 s, back after 100 ms-1 s, the shipped config); and all of them together.
+  - Seeds 1 to 500 per bug and mix, so 9,000 runs. Then `diaspore replay`, as a separate process, on every `.pappus`.
+  - Intel Core i7-13650HX (14 cores), 16 GB, Windows 11, Go 1.27.1, 20 seeds at once.
+- **Limits:**
+  - two bugs we planted ourselves, in one example system we wrote, so this shows the pipeline finds and replays bugs, not how well it finds unknown ones
+  - one value per fault, picked by hand
+  - the first failing seed is a single sample per cell; the failure rate is the better measure
+  - one machine, not isolated from other work
 
 ### Results
 
-_(table: bug × fault mix → seeds to first failure, failure rate, violations per failure; replay match rate)_
+Failing seeds out of 500, with the first failing seed in brackets. No run ended in a run error (crashed or hung floret, protocol error).
 
-_(chart: failure rate or seeds-to-first-failure against fault intensity, one line per bug)_
+| Bug | base | slow | slow+drop | slow+drop+dup | crash | all |
+|---|---:|---:|---:|---:|---:|---:|
+| flush | 0 | 0 | 0 | 0 | 62 (1) | 147 (2) |
+| stale-reads | 176 (5) | 473 (1) | 479 (1) | 478 (1) | 185 (1) | 470 (1) |
+| none | 0 | 0 | 0 | 0 | 0 | 0 |
+
+![Share of seeds that fail, per bug and fault mix](e1-find-and-replay/results/e1-failure-rate.png)
+
+Which checker caught each failing run, and `acked-writes` violations per failing run as a measure of noise:
+
+| Bug, mix | Failed | acked-writes | linearizability | Linearizability only | Violations mean / max |
+|---|---:|---:|---:|---:|---:|
+| flush, crash | 62 | 61 | 62 | 1 | 2.2 / 7 |
+| flush, all | 147 | 138 | 147 | 9 | 2.1 / 9 |
+| stale-reads, base | 176 | 9 | 176 | 167 | 1.0 / 1 |
+| stale-reads, slow | 473 | 420 | 473 | 53 | 2.6 / 10 |
+| stale-reads, slow+drop | 479 | 465 | 479 | 14 | 3.4 / 11 |
+| stale-reads, slow+drop+dup | 478 | 466 | 478 | 12 | 3.4 / 12 |
+| stale-reads, crash | 185 | 7 | 185 | 178 | 1.0 / 1 |
+| stale-reads, all | 470 | 456 | 470 | 14 | 3.4 / 14 |
+
+![Failures caught by both checkers and by linearizability only](e1-find-and-replay/results/e1-checkers.png)
+
+**Replay.** All 2,470 failing seeds replayed to the same trace hash, 100% in every cell.
 
 ### Analysis
 
-_(does more faulting find bugs sooner, and at what cost in noise? did every failing seed replay exactly? did the correct floret stay clean?)_
+- **A bug only shows up under the fault that triggers it.** `flush` loses a write only if the primary crashes before saving it: with no crashes it passed all 2,000 seeds, even with slow, dropped and duplicated messages. Stale reads need a follower to lag behind the primary, and the base delay alone is enough for 35% of seeds. A sweep without the right fault would call a buggy floret correct, so the fault mix matters as much as the number of seeds.
+- **More faults find bugs sooner, at the cost of noise.** Adding slow, drop and duplicate to the crash rule raises `flush` failures from 12% to 29% of seeds, so a failure every 3 seeds instead of every 8. For stale reads, violations per failing run rise from 1.0 to 3.4, and up to 14 in one run.
+- **The correct floret stayed clean.** 0 of 3,000 runs failed, under every mix and on both checkers, so a failure always meant a real bug.
+- **Every failure replayed exactly.** 2,470 of 2,470, each in a fresh process. This is what makes a found bug debuggable.
+- **Linearizability catches everything `acked-writes` does, and more.** No run failed `acked-writes` alone; 448 failed linearizability alone. `acked-writes` checks each read on its own, as designed (ADR 0024), so it misses two kinds:
+  - Reads that disagree. Two acked puts overlap in time, so either may be the latest. Then two reads on different followers return different ones. Each read passes alone, but no single order explains both (stale-reads, seed 5, key `k3`).
+  - A write that was read but never acked. A put times out, another client reads its value, then the crash loses it and later reads return the older value. `acked-writes` ignores unacked puts (flush, crash, seed 15, key `k2`).
+- **It matches the earlier numbers.** The flush and crash cell gives 61 and 62, the same as ADR 0028 and ADR 0032.
+- **Conclusion:** a sweep finds both planted bugs within the first few seeds once the right fault is on, never raises a false alarm, and every failure replays exactly. Linearizability is the stronger checker; `acked-writes` gives shorter, easier-to-read reports for the bugs it does catch.
 
 ---
 
@@ -203,4 +230,4 @@ Startup per floret: about 2.3 ms for Go and about 20 ms for JavaScript.
 
 ## Across the experiments
 
-- _(fill in once E1 and E3 are done: one paragraph tying them together. E4 measures what determinism costs per event; E2 shows that cost limits one machine; E3 shows whether more machines get around it; E1 shows what the cost buys, a bug found and replayed exactly)_
+Determinism has a price, and the four experiments measure the price and what it buys. E4 puts the price at one lockstep round trip per event, about 12 to 15 µs. E2 shows that the same round trip is what stops one machine from scaling: 8 workers give 2.9x. E3 shows the way around it: seeds are independent and a lease costs microseconds, so a sweep can be spread across workers and machines with the same failing seeds everywhere. E1 shows what the price buys: both planted bugs found within the first few seeds once the right fault is on, no false alarms in 3,000 runs of the correct floret, and all 2,470 failures replayed to the same trace hash.
