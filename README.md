@@ -30,9 +30,43 @@ Same seed, same execution, as long as the florets follow the rules below. A bug 
 > **Status:** in development. The deterministic core, floret protocol v1, the lockstep process
 > driver with timers, storage, and crash and restart, the simulated network with delay, drop,
 > duplicate, crash, and partition faults, the seeded workload and history, the acked-writes
-> checker, the example key-value floret, `diaspore.yaml`, `diaspore run`, and
-> `diaspore check-determinism` are built and tested. The rest of this README describes the v0.1
-> target, and the [plan](docs/plan.md) tracks progress.
+> checker, the example key-value floret, `diaspore.yaml`, and every command: `run`, `dandelion`
+> on one machine or across machines, `replay`, and `check-determinism` are built and tested. The
+> linearizability checker is not built yet. The [plan](docs/plan.md) tracks progress.
+
+---
+
+## Install
+
+With Go 1.27 or newer:
+
+```bash
+go install github.com/ru-dr/diaspore/cmd/diaspore@latest
+```
+
+From v0.1.0 on, each [release](https://github.com/ru-dr/diaspore/releases) also has binaries for
+Linux, macOS, and Windows, on amd64 and arm64. Unpack one and put `diaspore` on your `PATH`.
+
+## Quickstart: find a bug and replay it
+
+The example key-value store in [`examples/kv`](examples/kv) has a planted bug: the primary acks a
+write before saving it, so a crash just after the ack loses the write. From a clone of this repo:
+
+```bash
+git clone https://github.com/ru-dr/diaspore && cd diaspore
+(cd examples/kv && go build -o kvnode .)
+diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500
+```
+
+The sweep runs 500 seeds across your CPU cores in a few seconds. About one seed in eight loses an
+acked write, and each one gets a `.pappus` file in `runs/dandelion-1-500/`. Replay one:
+
+```bash
+diaspore replay runs/dandelion-1-500/seed-1.pappus
+```
+
+It runs the same seed again, prints the same violation, and ends with `same trace: sha256 ...`:
+the run happened exactly the same way. Every replay of that file gives the same hash.
 
 ---
 
@@ -84,9 +118,11 @@ of what clients asked and got back, and flag any run that broke a rule.
 | Command | What it does | Status |
 |---|---|---|
 | `diaspore run --seed <n>` | Execute one simulated run under a given seed | built |
-| `diaspore dandelion --seeds <range> --workers <n>` | Sweep many seeds in parallel and report the ones that broke a checker | planned |
-| `diaspore replay <file.pappus>` | Reproduce an identical run and verify its trace hash | planned |
+| `diaspore dandelion --seeds <range> --workers <n>` | Sweep many seeds in parallel and report the ones that broke a checker | built |
+| `diaspore replay <file.pappus>` | Reproduce an identical run and verify its trace hash | built |
 | `diaspore check-determinism --seed <n>` | Run one seed twice and point to the first line where the traces differ | built |
+| `diaspore coordinator --seeds <range>` | Hand out a sweep's seed ranges to workers on other machines, and give a dead worker's ranges to another | built |
+| `diaspore worker --coordinator <url>` | Join a coordinator's sweep from another machine | built |
 
 A seed alone does not reproduce a run. The cluster size, workload, fault rules, floret programs,
 and protocol version all participate. A `.pappus` file carries them together: the seed, the full
@@ -164,7 +200,9 @@ every commit. If that check goes red, nothing else in the repo can be trusted.
 
 Diaspore cannot stop a floret written in another language from breaking the rules. It can only
 catch it. Each language has its own traps, such as randomized hash ordering or unseedable random
-functions, and `PROTOCOL.md` will list the known ones.
+functions. `PROTOCOL.md` lists the rules a floret must follow (section 6) and the known traps in
+each language (section 10). When two runs differ, `check-determinism` names the floret that
+replied differently to the same event and points to those rules.
 
 ---
 
@@ -205,6 +243,8 @@ runs, and binary encodings.
 - It does not test existing services unchanged. Florets must follow the protocol.
 - It does not prove a system correct. It finds bugs; it cannot show there are none.
 - It does not model real TCP behavior, kernel scheduling, or disk timing.
+- It does not find bugs from concurrency inside one floret. Lockstep hands each floret one event
+  at a time, so it finds bugs in how nodes interleave, not races between threads within a node.
 
 ---
 
