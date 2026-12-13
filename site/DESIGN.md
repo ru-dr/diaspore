@@ -16,7 +16,9 @@ One exception: **coral marks a failure** (the seed's base colour, the end of the
 used for non-text marks only (a dot, a filled square, a row tint or a bar) and never as text
 colour, because coral on white is below 4.5:1. Text beside it stays Ink.
 
-Light only: there is no dark theme and no theme switch.
+Light only: there is no dark theme and no theme switch, except on the Atlas (`/atlas/`).
+
+The Atlas has two exceptions. It has a light and dark switch (it follows the system until you pick one, and remembers your pick); the dark tokens are swapped inside the board only (`.atlas-dark` in `globals.css`). And each group of boxes takes one seed ramp, in the order a run flows: green for Setup, amber for the Diaspore core, violet for Florets and protocol, coral for Results. The colour sits in mosaic cells (a strip on each box, a pinch by each group and in the side panel), in the group frame and as a faint zone tint. Text stays Ink and muted.
 
 | Token | Value | Use |
 |---|---|---|

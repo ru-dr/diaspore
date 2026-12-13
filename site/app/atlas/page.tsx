@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { lockupSvg } from "@/lib/brand";
+import { withMosaicMark } from "@/lib/mosaic-mark";
 import { Board } from "./Board";
 
 export const metadata: Metadata = {
@@ -7,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function AtlasPage() {
-  return <Board />;
+  // The nav lockup with a mosaic mark; on dark ground the mark's darkest cells are lifted to violet.
+  return <Board logo={withMosaicMark(lockupSvg("mg-atlas"))} logoDark={withMosaicMark(lockupSvg("mg-atlas-d"), { dark: true })} />;
 }

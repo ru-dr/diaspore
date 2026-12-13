@@ -9,6 +9,37 @@ const GPAD = 26, GHEAD = 52; // group frame padding and title band
 
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
 
+// One seed ramp per group, in the order a run flows: green head (what you give), amber stalk
+// (the core), violet (florets, outside Diaspore), coral base (the verdict).
+const RAMP: Record<string, string[]> = {
+  Setup: ["#1F7A5C", "#2FAE4E", "#5FD85A", "#B8F27A"],
+  "Diaspore core": ["#D9821C", "#EDB52B", "#FFD86B", "#FFF1C9"],
+  "Florets and protocol": ["#3E1391", "#5A1DC7", "#8A5CE6", "#C7B1F5"],
+  Results: ["#D9402A", "#F26B5E", "#FF9E8A", "#FFE9DA"],
+};
+const zoneRamp = (key: string) => RAMP[GROUPS.find((g) => g.members.includes(key))!.label];
+
+// A small block of mosaic cells: fixed pseudo-random shades from a ramp, so it never changes.
+function cells(seed: string, n: number) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return Array.from({ length: n }, (_, i) => {
+    h = Math.imul(h ^ (i + 1), 2654435761);
+    return (h >>> 0) % 4;
+  });
+}
+
+function Cells({ x, y, size, cols, rows, ramp, seed }: { x: number; y: number; size: number; cols: number; rows: number; ramp: string[]; seed: string }) {
+  const c = cells(seed, cols * rows);
+  return (
+    <g shapeRendering="crispEdges">
+      {c.map((s, i) => (
+        <rect key={i} x={x + (i % cols) * size} y={y + Math.floor(i / cols) * size} width={size + 0.5} height={size + 0.5} fill={ramp[s]} />
+      ))}
+    </g>
+  );
+}
+
 type Rect = { x: number; y: number; w: number; h: number };
 
 function zoneRects(): Record<string, Rect> {
@@ -56,7 +87,7 @@ function edgeGeometry(e: Edge) {
   return { d, lx, ly };
 }
 
-export function Board() {
+export function Board({ logo, logoDark }: { logo: string; logoDark: string }) {
   const zones = useMemo(zoneRects, []);
   const groups = useMemo(() => groupRects(zones), [zones]);
   const bounds = useMemo(() => {
@@ -68,6 +99,19 @@ export function Board() {
   const [sel, setSel] = useState<string | null>(null);
   const [allLinks, setAllLinks] = useState(false);
   const [view, setView] = useState({ x: 0, y: 0, k: 0.5 });
+  const [dark, setDark] = useState(false);
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    const saved = localStorage.getItem("atlas-theme");
+    setDark(saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+    const t = setTimeout(() => setHint(false), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  const toggleTheme = () =>
+    setDark((d) => {
+      localStorage.setItem("atlas-theme", d ? "light" : "dark");
+      return !d;
+    });
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
 
@@ -118,7 +162,7 @@ export function Board() {
   const node = sel ? byId[sel] : null;
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-paper" data-lenis-prevent>
+    <div className={`fixed inset-0 overflow-hidden bg-paper text-ink ${dark ? "atlas-dark" : ""}`} data-lenis-prevent>
       <svg
         ref={svgRef}
         className="absolute inset-0 h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
@@ -155,8 +199,9 @@ export function Board() {
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {groups.map((g) => (
             <g key={g.label}>
-              <rect x={g.x} y={g.y} width={g.w} height={g.h} fill="none" stroke="var(--c-line)" strokeWidth={2} strokeDasharray="10 8" />
-              <text x={g.x + 22} y={g.y + 34} className="fill-ink font-sans" fontSize={24} fontWeight={600}>
+              <rect x={g.x} y={g.y} width={g.w} height={g.h} fill="none" stroke={RAMP[g.label][1]} strokeOpacity={0.55} strokeWidth={2} strokeDasharray="10 8" />
+              <Cells x={g.x + 22} y={g.y + 16} size={11} cols={2} rows={2} ramp={RAMP[g.label]} seed={g.label} />
+              <text x={g.x + 58} y={g.y + 34} className="fill-ink font-sans" fontSize={24} fontWeight={600}>
                 {g.label}
                 <tspan className="fill-muted" fontWeight={400} fontSize={18} dx={14}>{g.note}</tspan>
               </text>
@@ -166,8 +211,9 @@ export function Board() {
             const r = zones[z.key];
             return (
               <g key={z.key}>
-                <rect x={r.x} y={r.y} width={r.w} height={r.h} fill="var(--c-card)" fillOpacity={0.55} stroke="var(--c-line)" strokeWidth={1.5} />
-                <text x={r.x + 20} y={r.y + 34} className="fill-muted font-mono uppercase" fontSize={15} letterSpacing="0.08em">{z.label}</text>
+                <rect x={r.x} y={r.y} width={r.w} height={r.h} fill={zoneRamp(z.key)[2]} fillOpacity={dark ? 0.06 : 0.09} stroke="var(--c-line)" strokeWidth={1.5} />
+                <rect x={r.x + 20} y={r.y + 22} width={10} height={10} fill={zoneRamp(z.key)[1]} />
+                <text x={r.x + 40} y={r.y + 32} className="fill-muted font-mono uppercase" fontSize={15} letterSpacing="0.08em">{z.label}</text>
               </g>
             );
           })}
@@ -215,9 +261,10 @@ export function Board() {
               <g key={n.id} data-node={n.id} className="cursor-pointer" tabIndex={0} role="button" aria-label={n.label}
                 onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && setSel(n.id)}>
                 <rect x={n.x - W / 2} y={n.y - H / 2} width={W} height={H} fill="var(--c-card)"
-                  stroke={on ? "var(--c-ink)" : "var(--c-line)"} strokeWidth={on ? 2.6 : 1.5} />
-                <text x={n.x} y={n.y - 8} textAnchor="middle" className="fill-ink font-sans" fontSize={19} fontWeight={600}>{n.label}</text>
-                <text x={n.x} y={n.y + 18} textAnchor="middle" className="fill-muted font-sans" fontSize={14}>{n.sub}</text>
+                  stroke={on ? zoneRamp(n.g)[0] : "var(--c-line)"} strokeWidth={on ? 3 : 1.5} />
+                <Cells x={n.x - W / 2} y={n.y - H / 2} size={H / 6} cols={1} rows={6} ramp={zoneRamp(n.g)} seed={n.id} />
+                <text x={n.x + 6} y={n.y - 8} textAnchor="middle" className="fill-ink font-sans" fontSize={19} fontWeight={600}>{n.label}</text>
+                <text x={n.x + 6} y={n.y + 18} textAnchor="middle" className="fill-muted font-sans" fontSize={14}>{n.sub}</text>
               </g>
             );
           })}
@@ -225,23 +272,27 @@ export function Board() {
       </svg>
 
       <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
-        <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} className="pointer-events-auto flex items-center gap-3 border border-line bg-card px-4 py-2.5">
-          <span className="font-display text-[22px] font-semibold tracking-[-0.03em]">Diaspore</span>
+        <a href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} aria-label="Diaspore home" className="pointer-events-auto flex items-center gap-3 border border-line bg-card py-1.5 pl-2 pr-4 shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_24px_-12px_rgb(0_0_0/.18)]">
+          <span className="block leading-none text-ink [&_svg]:h-10 [&_svg]:w-auto" dangerouslySetInnerHTML={{ __html: dark ? logoDark : logo }} />
           <span className="h-6 w-px bg-line" />
           <span className="text-[15px] text-muted">Architecture</span>
         </a>
-        <div className="pointer-events-auto flex items-center gap-1 border border-line bg-card p-1 text-[14px] font-medium">
+        <div className="pointer-events-auto flex items-center gap-1 border border-line bg-card p-1 text-[14px] font-medium shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_24px_-12px_rgb(0_0_0/.18)]">
           <button className="h-9 px-3 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.max(0.15, v.k / 1.25) }))} aria-label="Zoom out">−</button>
           <span className="min-w-12 text-center font-mono text-[12px] text-muted tabular-nums">{Math.round(view.k * 100)}%</span>
           <button className="h-9 px-3 hover:bg-paper" onClick={() => setView((v) => ({ ...v, k: Math.min(2.5, v.k * 1.25) }))} aria-label="Zoom in">+</button>
           <span className="mx-1 h-5 w-px bg-line" />
           <button className="h-9 px-3 hover:bg-paper" onClick={fit}>Fit</button>
           <button className={`h-9 px-3 ${allLinks ? "bg-ink text-paper" : "hover:bg-paper"}`} onClick={() => setAllLinks((a) => !a)} aria-pressed={allLinks}>All links</button>
+          <span className="mx-1 h-5 w-px bg-line" />
+          <button className="h-9 px-3 hover:bg-paper" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
+            {dark ? "☀ Light" : "☾ Dark"}
+          </button>
         </div>
       </header>
 
       {!node && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 border border-line bg-card px-4 py-2 text-[14px] text-muted">
+        <p className={`pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 border border-line bg-card px-4 py-2 text-[14px] text-muted transition-opacity duration-700 ease-out-expo ${hint ? "opacity-100" : "opacity-0"}`}>
           Click a box to see what it takes, what it gives, and its code. Drag to move, scroll to zoom.
         </p>
       )}
@@ -258,6 +309,7 @@ function Drawer({ node, onClose, onPick }: { node: Node; onClose: () => void; on
     <aside className="absolute inset-x-2 bottom-2 top-auto h-[70vh] overflow-y-auto border border-line bg-card p-6 md:inset-x-auto md:bottom-3 md:right-3 md:top-[76px] md:h-auto md:w-[540px]">
       <div className="flex items-start justify-between gap-4">
         <div>
+          <svg width="44" height="22" className="mb-3" aria-hidden><Cells x={0} y={0} size={11} cols={4} rows={2} ramp={zoneRamp(node.g)} seed={node.id} /></svg>
           <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-muted">{ZONES.find((z) => z.key === node.g)?.label}</p>
           <h2 className="mt-1 font-display text-[30px] font-semibold leading-tight tracking-[-0.03em]">{node.label}</h2>
           <p className="mt-1 font-mono text-[13px] text-muted">{node.file}</p>
@@ -349,5 +401,5 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Pre({ children }: { children: string }) {
-  return <pre className="overflow-x-auto bg-ink p-3.5 font-mono text-[12.5px] leading-relaxed text-paper">{children}</pre>;
+  return <pre className="overflow-x-auto border border-line bg-paper p-3.5 font-mono text-[12.5px] leading-relaxed text-ink">{children}</pre>;
 }
