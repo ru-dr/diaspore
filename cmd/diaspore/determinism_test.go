@@ -62,7 +62,8 @@ func TestClockReaderIsCaught(t *testing.T) {
 		t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", code, exitDiffer, out, errOut)
 	}
 	// Line 1 is the init step, which never changes. Line 2 is the first timer, which logs the real clock.
-	for _, want := range []string{"not deterministic: seed 42", "first difference at trace line 2", `"now=`, keep} {
+	for _, want := range []string{"not deterministic: seed 42", "first difference at trace line 2", `"now=`, keep,
+		"likely cause: n1 got the same event and replied differently", "PROTOCOL.md section 6"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("report is missing %q:\n%s", want, out)
 		}

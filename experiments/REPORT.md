@@ -2,13 +2,13 @@
 
 The source for the experiments PDF (rubric part 3, at most 5 pages). Each experiment gives its purpose, the tradeoff, and the limits; the results with charts; and an analysis. The code and raw data for each one are in its folder under `experiments/`.
 
-The liftoff planned four experiments. E2 and E4 are done. E1 and E3 have their purpose and tradeoff filled in, plus what to run and what to report, for whoever runs them.
+The liftoff planned four experiments. E2 and E4 are done. E1 and E3 have their purpose and tradeoff filled in, plus what to run and what to report, for whoever runs them. Everything both need is now built: `diaspore dandelion` and `replay` (CP19, CP20) and `diaspore coordinator` and `worker` (CP24).
 
 | ID | Question | Status | Folder |
 |---|---|---|---|
-| E1 | Does a sweep find the planted bugs, and does the replay match? | To run | `experiments/e1-find-and-replay` (to create) |
+| E1 | Does a sweep find the planted bugs, and does the replay match? | Ready to run | `experiments/e1-find-and-replay` (to create) |
 | E2 | How do seeds per second grow with workers on one machine? | Done | `experiments/e5-scaling-up` |
-| E3 | How do seeds per second grow across machines, and what does a dead worker cost? | Needs CP24 | `experiments/e3-scaling-out` (to create) |
+| E3 | How do seeds per second grow across machines, and what does a dead worker cost? | Ready to run; needs 2 machines | `experiments/e3-scaling-out` (to create) |
 | E4 | What does running one event at a time cost? | Done | `experiments/e4-lockstep` |
 
 E2's folder is named `e5-scaling-up` because it was built before CP20 existed, with a stand-in sweep. It answers E2's question exactly.
@@ -17,7 +17,7 @@ E2's folder is named `e5-scaling-up` because it was built before CP20 existed, w
 
 ## E1: Find and replay
 
-> **To fill in.** Everything E1 needs is on main except `.pappus` (CP19). It can start now and switch to real replay when CP19 lands.
+> **To fill in.** Everything E1 needs is built. `diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500` writes a `.pappus` per failing seed and `sweep.json`; `diaspore replay <file>` exits 0 when the trace hash matches. A first sweep of seeds 1 to 500 with the default config found the flush bug in 61 seeds, and the first `.pappus` replayed with the same hash three times in a row (ADR 0028).
 
 ### Purpose, tradeoff, limits
 
@@ -36,7 +36,7 @@ E2's folder is named `e5-scaling-up` because it was built before CP20 existed, w
   - the seeds until the first failure
   - the share of seeds that fail
   - the violations per failing run, as a measure of how noisy it is
-- **Replay:** re-run each failing seed and compare trace hashes. When CP19 lands, replay the `.pappus` instead, and report the hash-match rate.
+- **Replay:** run `diaspore replay` on every `.pappus` and report the hash-match rate.
 - `run.Result.Failed()` and `run.Result.Checks` give the checker result. `experiments/e5-scaling-up/main.go` is a working sweep harness to start from.
 
 ### Results
@@ -106,7 +106,7 @@ Median of 3 sweeps. Every worker was busy 99 to 100% of every sweep. About 89% o
 
 ## E3: Scaling out across machines
 
-> **To fill in once CP24 lands.** If it doesn't land in time, replace this section with a short limits paragraph: what was planned, the Gate 2 fallback (keep dead-worker recovery), and what E2 says about where one machine stops.
+> **To fill in.** CP24 is built (ADR 0030). On one machine: `diaspore coordinator -seeds 1-5000 -config examples/kv/diaspore.yaml -range 10`. On every other machine, from a checkout with `examples/kv/kvnode` built: `diaspore worker -coordinator http://<host>:7070 -config examples/kv/diaspore.yaml -workers <n>`. The coordinator writes `sweep.json` and `coordinator.json`. A local trial with two worker processes, one killed halfway, ran 3,000 seeds with 6 ranges reassigned and the same 390 failing seeds as a one-machine sweep.
 
 ### Purpose, tradeoff, limits
 
@@ -119,6 +119,7 @@ Median of 3 sweeps. Every worker was busy 99 to 100% of every sweep. About 89% o
 - At least 2 machines and 4 workers, following Milestone D.
 - Seeds per second against the number of machines, for one or two seed-range sizes.
 - One run that kills a worker partway through. Record the recovery time and how many seeds were redone.
+- **Range size and the long tail**, from the TA's feedback: across machines, seeds per second should be close to linear, so the interesting parts are the slow seeds at the end of a sweep and the range size. Run `-range 1`, `10`, and `100`, and compare the wall time, each worker's utilization in `sweep.json` (`by_worker`; low utilization means a worker sat idle while others finished slow ranges), and the lease cost in `coordinator.json` (`lease_handling`, `lease_rtt`, `leases`).
 - Check that the set of failing seeds and their hashes match a one-machine sweep over the same range.
 
 ### Results

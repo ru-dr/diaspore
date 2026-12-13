@@ -13,13 +13,28 @@ import (
 	"github.com/ru-dr/diaspore/internal/protocol"
 )
 
-// version is set at release with -ldflags "-X main.version=v0.1.0"; until then it is dev.
+// version is set by GoReleaser with -ldflags "-X main.version=v0.1.0" (ADR 0031). Any other build takes the module
+// version Go recorded: v0.1.0 from "go install github.com/ru-dr/diaspore/cmd/diaspore@v0.1.0", or a pseudo-version
+// naming the commit from "go build" in a checkout. A .pappus and the coordinator's worker check both carry it.
 var version = "dev"
+
+// moduleVersion is the module version Go recorded at build time, or fallback when there is none, such as under go test.
+func moduleVersion(fallback string) string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return fallback
+	}
+	return info.Main.Version
+}
 
 const usage = `usage: diaspore <command> [flags]
 
 commands:
   run                 run one seed of a config and write its trace
+  dandelion           sweep many seeds and save a .pappus for each one that fails
+  replay              run a .pappus again and check its trace hash
+  coordinator         hand out a sweep's seeds to workers on other machines
+  worker              join a coordinator's sweep and run its seeds
   check-determinism   run one seed twice and compare the traces
   version             print the version
 
@@ -27,6 +42,10 @@ Run "diaspore <command> -h" for a command's flags.
 `
 
 func main() {
+	// -X only sets a variable with a constant value, so the go install fallback is applied here, not in its declaration.
+	if version == "dev" {
+		version = moduleVersion("dev")
+	}
 	os.Exit(dispatch(os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -41,6 +60,14 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "run":
 		return runCmd(args[1:], stdout, stderr)
+	case "dandelion":
+		return dandelionCmd(args[1:], stdout, stderr)
+	case "replay":
+		return replayCmd(args[1:], stdout, stderr)
+	case "coordinator":
+		return coordinatorCmd(args[1:], stdout, stderr)
+	case "worker":
+		return workerCmd(args[1:], stdout, stderr)
 	case "check-determinism":
 		return checkDeterminism(args[1:], stdout, stderr)
 	case "version", "-version", "--version":

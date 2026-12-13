@@ -149,9 +149,11 @@ A pappus stands alone. Anyone with the file and the same floret programs can rep
 | `diaspore dandelion --seeds <range> --workers <n>` | Sweep many seeds in parallel |
 | `diaspore replay <file.pappus>` | Reproduce a run and verify its trace hash |
 | `diaspore check-determinism --seed <n>` | Run one seed twice and point to the first difference |
+| `diaspore coordinator --seeds <range>` | Hand out a sweep's seeds to workers on other machines (ADR 0030) |
+| `diaspore worker --coordinator <url>` | Join a coordinator's sweep and run its seeds |
 
-A dandelion across machines also needs a way to start a coordinator and its workers. How they are
-started is decided in CP24.
+A dandelion across machines is one coordinator and one `worker` command per machine, each from its
+own checkout with the same config and florets. They talk JSON over HTTP (ADR 0030).
 
 ---
 
@@ -230,6 +232,7 @@ diaspore/
 ├── cmd/diaspore/
 │   ├── main.go                      CP13, commands added by CP12 and CP19
 │   ├── run.go                       CP13
+│   ├── coordinator.go               CP24, the coordinator and worker commands
 │   ├── mark.go                      seed banner for version and first run
 │   ├── dandelion.go                 CP19
 │   ├── replay.go                    CP19
@@ -262,11 +265,12 @@ diaspore/
 │   │   ├── check.go                 CP18, the checker interface
 │   │   ├── ackedwrites.go           CP18 (ADR 0024)
 │   │   └── linearizable.go          CP21
-│   ├── pappus/pappus.go             CP19
+│   ├── pappus/pappus.go             CP19 (ADR 0028)
 │   └── dandelion/
-│       ├── sweep.go                 CP19, parallel in CP20
-│       ├── coordinator.go           CP24
-│       └── worker.go                CP24
+│       ├── sweep.go                 CP19, parallel in CP20 (ADR 0029)
+│       ├── coordinator.go           CP24 (ADR 0030)
+│       ├── worker.go                CP24
+│       └── wire.go                  CP24, the messages between them
 ├── schema/
 │   ├── event.schema.json            CP7
 │   └── reply.schema.json            CP7
@@ -321,18 +325,16 @@ Notes:
 | The second floret is JavaScript (ADR 0016) | Node is on every CI runner, and the E4 experiment already measured a JavaScript floret |
 | Every must-have ships. Only CP24 has a smaller fallback | The gates in the plan only drop bonus items, except that Gate 2 can shrink CP24 and keep dead-worker recovery |
 | Dandelion across machines is a must-have (CP24) | One machine only shows scaling up. Scaling out is the part of Diaspore that is itself a distributed system. |
+| Workers talk to the coordinator in JSON over `net/http` (ADR 0030) | Standard library only, one port, and readable with `curl`. `net/rpc` is frozen and Go-only. |
+| Workers run on the team's laptops (ADR 0030) | Separate machines on one network count as scaling out; the report names the machines used |
+| Install with `go install` or a release binary (ADR 0031) | `go install` needs nothing from us; GoReleaser binaries serve people without Go |
 
 ---
 
 ## 17. Product choices still open
 
-Lock these before the build reaches them:
-
-| Choice | Options | Needed by |
-|---|---|---|
-| How workers talk to the coordinator | `net/http` or `net/rpc` | CP24 design |
-| Where workers run | Laptops, cloud instances, or containers. Only separate machines count as scaling out. | CP24 design |
-| How people install Diaspore | `go install`, release binaries, or both | CP23 |
+None. The last three, how workers talk to the coordinator, where they run, and how people install
+Diaspore, are decided in section 16 (ADRs 0030 and 0031).
 
 ---
 
@@ -365,6 +367,9 @@ faults, with signing and special quorums, is the tested system's job, not Diaspo
 - Diaspore does not test existing services unchanged. Florets must follow the protocol.
 - It does not prove a system correct. It finds bugs, and cannot show there are none.
 - It does not model real TCP behavior, kernel scheduling, or disk timing.
+- It cannot find bugs that come from concurrency inside one floret. Lockstep hands a floret one
+  event at a time, and the protocol's rules forbid threads that change its output, so races
+  between threads inside a node are out of scope. It finds bugs in how nodes interleave.
 
 ---
 

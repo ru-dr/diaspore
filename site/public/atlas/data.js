@@ -5,39 +5,39 @@
 
 const NODES = [
 /* ───────────── What you give ───────────── */
-{ id: "cli", label: "CLI", sub: "run today; dandelion · replay later", g: "input", x: 170, y: 350,
-  cp: "CP12, CP13, CP19, CP20", owner: "Ash, Rudra", status: "built", adr: "design §11, ADR 0019", file: "cmd/diaspore/",
+{ id: "cli", label: "CLI", sub: "run · dandelion · replay · check-determinism", g: "input", x: 170, y: 350,
+  cp: "CP12, CP13, CP19, CP20, CP24", owner: "Ash, Rudra", status: "built", adr: "design §11, ADR 0019, 0025, 0028 to 0030", file: "cmd/diaspore/",
   what: "The diaspore binary's commands. Each one is a different way of driving the same simulation engine.",
-  takes: [["argv", "the command and its flags, like run --seed 8837421"], ["diaspore.yaml", "path from -config, default ./diaspore.yaml"], ["file.pappus", "for replay only"]],
-  gives: [["exit code", "0 = every seed passed, 1 = a run failed, 2 = setup or usage error"], ["stdout", "a short summary: seed, steps, pass or the failure reason"], ["files", "trace.jsonl, history.jsonl, and a .pappus on failure, under runs/"]],
-  uses: ["Config loader (CP13)", "Main loop (CP4)", "Dandelion (CP19, CP20)", "Replay (CP19)"],
+  takes: [["argv", "the command and its flags, like run -seed 8837421"], ["diaspore.yaml", "path from -config, default ./diaspore.yaml"], ["file.pappus", "for replay only"]],
+  gives: [["exit code", "0 = every seed passed, 1 = a seed failed, 2 = setup or usage error"], ["stdout", "a short summary: seed, steps, pass or the failure reason"], ["files", "trace.jsonl and history.jsonl for one run; a .pappus per failing seed and sweep.json for a sweep, under runs/"]],
+  uses: ["Config loader (CP13)", "run.Seed (CP13)", "Dandelion (CP19, CP20)", "Replay (CP19)", "Coordinator (CP24)"],
   steps: [
     "Parse the command and flags.",
     "Load and check diaspore.yaml.",
-    "run: one seed. dandelion: a seed range across workers. replay: read a .pappus and rerun it. check-determinism: run one seed twice and diff.",
+    "run: one seed. dandelion: a seed range across workers. replay: read a .pappus and rerun it. check-determinism: run one seed twice and diff. coordinator and worker: a sweep across machines.",
     "Print the result and exit with the matching code."
   ],
-  code: { real: false, title: "cmd/diaspore/main.go (early sketch: the real code in cmd/diaspore/ differs)", src:
-`func main() {
-	cmd, args := os.Args[1], os.Args[2:]
-	switch cmd {
-	case "run":               // CP13
-		os.Exit(runCmd(args))     // --seed n -c diaspore.yaml
-	case "dandelion":         // CP19, CP20
-		os.Exit(sweepCmd(args))   // --seeds 1-500 --workers 8
-	case "replay":            // CP19
-		os.Exit(replayCmd(args))  // file.pappus [--strict]
-	case "check-determinism": // CP12
-		os.Exit(determinismCmd(args))
-	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q\\n", cmd)
-		os.Exit(2)
-	}
+  code: { real: true, title: "cmd/diaspore/main.go (main, trimmed)", src:
+`switch args[0] {
+case "run":
+	return runCmd(args[1:], stdout, stderr)
+case "dandelion":
+	return dandelionCmd(args[1:], stdout, stderr)
+case "replay":
+	return replayCmd(args[1:], stdout, stderr)
+case "coordinator":
+	return coordinatorCmd(args[1:], stdout, stderr)
+case "worker":
+	return workerCmd(args[1:], stdout, stderr)
+case "check-determinism":
+	return checkDeterminism(args[1:], stdout, stderr)
 }` },
-  example: { in: "$ diaspore run --seed 8837421", out:
-`seed 8837421 · 18342 steps · 120s virtual in 1.4s
-FAIL acked-writes at 83.120000s: write x=5 was acked, then lost after n1 crashed
-wrote runs/run-8837421.pappus` } },
+  example: { in: "$ diaspore run -config examples/kv/diaspore.yaml -seed 1", out:
+`seed 1: queue empty at 59441011 us after 1152 steps
+trace: runs/seed-1/trace.jsonl
+sha256: a30bf8b25ee0…
+acked-writes: FAIL, 1 violations
+  get by c3 (req 35) of "k4" at 2143922 returned "c3-25", but put "c2-33" by c2 was acked at 1096516` } },
 
 { id: "yaml", label: "diaspore.yaml", sub: "the run's setup", g: "input", x: 170, y: 520,
   cp: "CP13", owner: "Rudra", status: "built", adr: "ADR 0017", file: "internal/config/config.go",
@@ -730,81 +730,76 @@ func (ackedWrites) Check(h []workload.Op) *Failure {
 c2 get x → (missing) [2000000..2050000]`, out: "FAIL acked-writes at 2.050000s: write x=5 was acked, then lost" } },
 
 { id: "pappus", label: ".pappus file", sub: "a failure you can replay", g: "verdict", x: 580, y: 1300,
-  cp: "CP19", owner: "Rudra", status: "planned", adr: "design §10", file: "internal/pappus/pappus.go",
-  what: "The replay file written when a run fails. Everything needed to reproduce the failure on another machine.",
-  takes: [["seed", "uint64, at most 2^53 − 1"], ["config.Config", "resolved"], ["floret hashes", "SHA-256 of each program"], ["trace hash", "from the trace writer"], ["Failure", "kind, checker or floret, time, step, reason"]],
-  gives: [["runs/run-<seed>.pappus", "indented JSON, fixed field order, trailing newline"]],
+  cp: "CP19", owner: "Rudra", status: "built", adr: "ADR 0028", file: "internal/pappus/pappus.go",
+  what: "The replay file a sweep writes for each failing seed. Everything needed to reproduce the failure on another machine.",
+  takes: [["seed", "uint64"], ["config.Config", "as loaded"], ["floret programs", "SHA-256 of the program and of any file argument"], ["trace hash", "from the trace writer"], ["Failure", "checker or run, time, reason, count"]],
+  gives: [["runs/dandelion-<seeds>/seed-<n>.pappus", "indented JSON, trailing newline"]],
   uses: ["encoding/json", "crypto/sha256"],
   steps: [
-    "Collect seed, config, versions, floret hashes, trace hash and step count.",
-    "Add the failure.",
-    "Write it with a fixed field order and no wall-clock time, so writing the same run twice gives the same bytes."
+    "Describe the failure: the first checker violation, or the run's own error.",
+    "Hash every file the floret command names.",
+    "Store the config's folder relative to where the sweep ran, so a replay from the same place in any checkout finds the florets.",
+    "Write no wall-clock time, so the same failure always gives the same bytes."
   ],
-  code: { real: false, title: "internal/pappus/pappus.go (proposed sketch, ADR 0013)", src:
-`type Pappus struct {
-	Pappus    int           §json:"pappus"§   // format version, 1
-	Diaspore  string        §json:"diaspore"§ // "0.1.0"
-	Protocol  int           §json:"protocol"§
-	Seed      uint64        §json:"seed"§     // ≤ 2^53 − 1
-	Config    config.Config §json:"config"§
-	Florets   FloretHash    §json:"florets"§
-	TraceHash string        §json:"trace_hash"§
-	Steps     int64         §json:"steps"§
-	Failure   Failure       §json:"failure"§
+  code: { real: true, title: "internal/pappus/pappus.go (main)", src:
+`type File struct {
+	Pappus    int            §json:"pappus"§
+	Diaspore  string         §json:"diaspore"§
+	Protocol  int            §json:"protocol"§
+	Seed      uint64         §json:"seed"§
+	Dir       string         §json:"dir"§
+	Config    *config.Config §json:"config"§
+	Programs  []Program      §json:"programs"§
+	TraceHash string         §json:"trace_hash"§
+	Failure   Failure        §json:"failure"§
 }
 
 type Failure struct {
-	Kind    string     §json:"kind"§ // checker | protocol
-	Checker string     §json:"checker,omitempty"§
-	Floret  string     §json:"floret,omitempty"§
-	Time    vtime.Time §json:"time"§
-	Step    int64      §json:"step"§
-	Reason  string     §json:"reason"§
+	Checker string §json:"checker"§ // a checker's name, or "run"
+	Time    uint64 §json:"time"§
+	Reason  string §json:"reason"§
+	Count   int    §json:"count,omitempty"§
 }` },
-  example: { in: "seed 8837421 failed acked-writes", out:
+  example: { in: "seed 1 failed acked-writes", out:
 `{
-  "pappus": 1, "diaspore": "0.1.0", "protocol": 1,
-  "seed": 8837421,
+  "pappus": 1, "diaspore": "dev", "protocol": 1,
+  "seed": 1, "dir": "examples/kv",
   "config": { ... },
-  "florets": { "command": ["./kvnode"], "sha256": "a1b2…" },
-  "trace_hash": "3f9c…",
-  "steps": 18342,
-  "failure": { "kind": "checker", "checker": "acked-writes",
-               "time": 83120000, "step": 17001,
-               "reason": "write x=5 was acked, then lost after n1 crashed" }
+  "programs": [{ "path": "./kvnode", "sha256": "a1b2…" }],
+  "trace_hash": "9d3c…",
+  "failure": { "checker": "acked-writes", "time": 2143922,
+               "reason": "get by c3 (req 35) of \"k4\" at 2143922 returned \"c3-25\", but put \"c2-33\" by c2 was acked at 1096516",
+               "count": 1 }
 }` } },
 
 { id: "replay", label: "Replay", sub: "same seed, same hash", g: "verdict", x: 580, y: 1470,
-  cp: "CP19", owner: "Rudra", status: "planned", adr: "design §10, §11", file: "cmd/diaspore/replay.go",
+  cp: "CP19", owner: "Rudra", status: "built", adr: "ADR 0028", file: "cmd/diaspore/replay.go",
   what: "Reruns a saved failure from its .pappus and proves it happened the same way.",
-  takes: [["file.pappus", "path"], ["--strict", "refuse if a floret program changed"]],
-  gives: [["same hash", "the exact same run happened"], ["warning", "floret program changed since the pappus"], ["different hash", "the run changed, for example after a fix"]],
-  uses: ["Pappus reader", "Main loop", "Trace writer"],
+  takes: [["file.pappus", "path"], ["-dir", "where the florets are, if not where the pappus says"]],
+  gives: [["exit 0, same trace", "the exact same run happened"], ["warning", "a floret program or version changed; it still runs"], ["exit 1, different trace", "the run changed, for example after a fix"]],
+  uses: ["Pappus reader", "run.Seed", "Trace writer"],
   steps: [
-    "Read seed, config and floret hashes from the pappus.",
-    "Hash the floret programs on disk. If one differs, warn, or stop with --strict.",
-    "Run the simulation with the same seed and config.",
+    "Read the seed, config and program hashes from the pappus.",
+    "Hash the floret programs on disk. If one differs, warn, and run anyway.",
+    "Run the seed through run.Seed, writing the same outputs as diaspore run.",
     "Compare the new trace hash with the stored one."
   ],
-  code: { real: false, title: "cmd/diaspore/replay.go (proposed sketch)", src:
-`func replay(p pappus.Pappus, strict bool) int {
-	if changed := p.Florets.Changed(); changed != "" {
-		fmt.Fprintf(os.Stderr, "warning: %s changed since this pappus\\n", changed)
-		if strict {
-			return 2
-		}
-	}
-	res := sim.New(p.Config, seed.NewSource(p.Seed)).Run()
-	if res.TraceHash == p.TraceHash {
-		fmt.Println("replay: same trace hash, same failure")
-		return 1
-	}
-	fmt.Println("replay: trace hash differs")
-	return 0
-}` },
-  example: { in: "$ diaspore replay runs/run-8837421.pappus", out:
-`replay: same trace hash 3f9c…, same failure
-FAIL acked-writes at 83.120000s: write x=5 was acked, then lost after n1 crashed` } },
+  code: { real: true, title: "cmd/diaspore/replay.go (main, trimmed)", src:
+`for _, line := range p.Changed(now) {
+	fmt.Fprintln(stderr, "warning: floret program", line)
+}
+res, runErr := execute(cfg, p.Seed, *outDir)
+printChecks(stdout, res.Checks)
+if res.TraceHash != p.TraceHash {
+	fmt.Fprintf(stdout, "DIFFERENT trace: sha256 %s, the .pappus expects %s", res.TraceHash, p.TraceHash)
+	return exitFail
+}
+fmt.Fprintf(stdout, "same trace: sha256 %s", res.TraceHash)
+return exitPass` },
+  example: { in: "$ diaspore replay runs/dandelion-1-500/seed-1.pappus", out:
+`replay: seed 1, expecting acked-writes: get by c3 (req 35) of "k4" ...
+acked-writes: FAIL, 1 violations
+same trace: sha256 9d3c26fe93e0…` } },
 
 { id: "determinism", label: "check-determinism", sub: "run twice, compare", g: "verdict", x: 170, y: 1470,
   cp: "CP12", owner: "Ash", status: "planned", adr: "design §12", file: "cmd/diaspore/determinism.go",
@@ -833,73 +828,76 @@ fmt.Println("deterministic: same", len(a), "lines, same hash")` },
 
 /* ───────────── Scale ───────────── */
 { id: "dandelion", label: "Dandelion sweep", sub: "many seeds in parallel", g: "scale", x: 170, y: 1700,
-  cp: "CP19, CP20", owner: "Rudra", status: "planned", adr: "design §13", file: "internal/dandelion/",
-  what: "Runs many seeds to hunt for one that fails. This is how Diaspore finds bugs, not just replays them.",
-  takes: [["--seeds", "a range like 1-500"], ["--workers", "parallel runs, default the CPU count"]],
-  gives: [["one report per failing seed", "with its .pappus"], ["seeds per second", "for the scaling results"]],
-  uses: ["Main loop", "goroutines between seeds, never inside a run"],
+  cp: "CP19, CP20", owner: "Rudra", status: "built", adr: "ADR 0028, ADR 0029", file: "internal/dandelion/sweep.go",
+  what: "Runs many seeds to hunt for ones that fail. This is how Diaspore finds bugs, not just replays them.",
+  takes: [["-seeds", "a range like 1-500"], ["-workers", "seeds at once, default the CPU count"], ["-first", "stop at the first failure"]],
+  gives: [["seed-<n>.pappus", "one per failing seed"], ["sweep.json", "seeds per second, floret wait, per-worker use"]],
+  uses: ["run.Seed", "metrics.Sweep", "goroutines between seeds, never inside a run"],
   steps: [
-    "Put every seed of the range on a channel.",
-    "Each worker goroutine takes a seed and runs a full simulation, single-threaded inside.",
-    "Collect failures; write a pappus for each.",
-    "Report every failing seed once."
+    "Each worker goroutine takes the next seed from a shared counter.",
+    "It runs a full simulation, single-threaded inside, timed by metrics.Hook.",
+    "Failures are collected and sorted by seed, so the result never depends on the worker count.",
+    "Write a pappus for each failure and the sweep metrics."
   ],
-  code: { real: false, title: "internal/dandelion/sweep.go (proposed sketch)", src:
-`func Sweep(cfg config.Config, from, to uint64, workers int) []Failure {
-	seeds, out := make(chan uint64), make(chan Failure)
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for s := range seeds {
-				if f := sim.New(cfg, seed.NewSource(s)).Run().Failure; f != nil {
-					out <- *f
+  code: { real: true, title: "internal/dandelion/sweep.go (main, trimmed)", src:
+`for w := 1; w <= opt.Workers; w++ {
+	go func(name string) {
+		defer wg.Done()
+		for {
+			s, ok := take()
+			if !ok {
+				return
+			}
+			out := Seed(cfg, s, name)
+			res.Metrics.Add(out.Stat)
+			mu.Lock()
+			if out.Found != nil {
+				res.Failed = append(res.Failed, *out.Found)
+				if opt.First {
+					stop()
 				}
 			}
-		}()
-	}
-	go func() {
-		for s := from; s <= to; s++ { seeds <- s }
-		close(seeds); wg.Wait(); close(out)
-	}()
-	return collect(out)
+			mu.Unlock()
+		}
+	}(fmt.Sprintf("%sw%d", opt.Prefix, w))
 }` },
-  example: { in: "$ diaspore dandelion --seeds 1-500 --workers 8", out:
-`500 seeds in 41s (12.2 seeds/s, 8 workers)
-FAIL seed 137  acked-writes  → runs/run-137.pappus
-FAIL seed 412  acked-writes  → runs/run-412.pappus` } },
+  example: { in: "$ diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500", out:
+`dandelion: seeds 1-500 on 24 workers
+ran 500 of 500 seeds in 2.795s: 178.9 seeds/s, 61 failed
+  seed 1: acked-writes: get by c3 (req 35) of "k4" ...
+replay one with: diaspore replay runs/dandelion-1-500/seed-1.pappus` } },
 
 { id: "coordinator", label: "Coordinator", sub: "workers across machines", g: "scale", x: 580, y: 1700,
-  cp: "CP24", owner: "Rudra", status: "planned", adr: "design §13, §17", file: "internal/dandelion/coord/",
+  cp: "CP24", owner: "Rudra", status: "built", adr: "ADR 0030", file: "internal/dandelion/coordinator.go",
   what: "Spreads a dandelion across machines. The part of Diaspore that is itself a distributed system.",
-  takes: [["a seed range", "and a list of worker addresses"]],
-  gives: [["failures from every worker", "deduplicated"], ["throughput numbers", "seeds per second vs workers"]],
-  uses: ["net/http or net/rpc (still open)", "a dandelion on each worker"],
+  takes: [["-seeds", "the whole range"], ["-range", "seeds per lease, default 10"], ["-lease", "silence before a range is reassigned, default 30s"]],
+  gives: [["failures from every worker", "each seed once, one pappus each"], ["coordinator.json", "seeds per second, leases, reassignments, lease cost"]],
+  uses: ["net/http, JSON", "dandelion.Seed on each worker"],
   steps: [
-    "Split the range into chunks and hand them to workers.",
-    "Workers run their chunk and send back failures and a done message.",
-    "If a worker stops answering, give its chunk to another worker.",
-    "Re-running a seed is safe: the same seed always gives the same run."
+    "A worker checks its Diaspore, config and floret hashes match the job, or refuses to join.",
+    "Workers lease small ranges as they ask, and renew the lease while they run.",
+    "A lease not renewed in time goes back out, minus seeds already reported.",
+    "The first report of a seed counts; a later one is a duplicate, and a different hash is a mismatch."
   ],
-  code: { real: false, title: "coordinator ⇄ worker messages (proposed sketch)", src:
-`// coordinator → worker
-type Assign struct {
-	Chunk  int    §json:"chunk"§
-	From   uint64 §json:"from"§
-	To     uint64 §json:"to"§
-	Config []byte §json:"config"§ // resolved diaspore.yaml
+  code: { real: true, title: "internal/dandelion/wire.go (main)", src:
+`// POST /v1/lease
+type LeaseReply struct {
+	ID    uint64        §json:"id,omitempty"§
+	Seeds Range         §json:"seeds,omitempty"§
+	Done  bool          §json:"done,omitempty"§
+	Wait  time.Duration §json:"wait,omitempty"§
 }
 
-// worker → coordinator
+// POST /v1/report
 type Report struct {
-	Chunk    int             §json:"chunk"§
-	Failures []pappus.Pappus §json:"failures"§
-	Done     bool            §json:"done"§
+	ID       uint64        §json:"id"§
+	Worker   string        §json:"worker"§
+	Seeds    []SeedReport  §json:"seeds"§
+	LeaseRTT time.Duration §json:"lease_rtt"§
 }` },
-  example: { in: "seeds 1-10000, 3 machines, worker B dies at chunk 7", out:
-`chunk 7 reassigned to worker C
-10000 seeds · 2 failures · 3 workers` } }
+  example: { in: "seeds 1-3000, 2 worker processes, machine-b killed after 3s", out:
+`ran 3000 of 3000 seeds in 25.342s: 118.4 seeds/s, 390 failed
+306 leases to 12 workers, 6 reassigned, 0 duplicate seeds; lease handling p50 2 us, worker wait p50 230 us` } }
 ];
 
 /* [from, to, label, options]

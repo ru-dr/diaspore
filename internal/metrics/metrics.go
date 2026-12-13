@@ -92,6 +92,9 @@ func (r *Recorder) Summary() Summary {
 	return s
 }
 
+// Summarize gives the count, mean, and percentiles of any set of durations, such as a coordinator's lease times (CP24).
+func Summarize(ds []time.Duration) Latency { return summarize(ds) }
+
 func summarize(ds []time.Duration) Latency {
 	if len(ds) == 0 {
 		return Latency{}

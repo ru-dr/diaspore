@@ -12,13 +12,15 @@ workload:
   type: kv
   clients: 3
   ops: 200
-# The flush bug needs a crash to show. Uncomment these once crash schedules (CP15) are built;
-# until then diaspore run refuses them. The stale-reads bug needs only slow messages, like
-# a delay rule with chance: 0.1 and amount: 50ms-150ms.
-# faults:
-#   - fault: crash
-#     every: 1s-5s
-#     restart_after: 100ms-1s
+# The flush bug needs the primary, n1, to crash within 50ms of an ack. The 200 requests take about
+# 3s, so a crash of n1 every 1s-4s lands in that window in about one seed in ten. Sweep for it:
+#   diaspore dandelion -config examples/kv/diaspore.yaml -seeds 1-500
+# The stale-reads bug needs only slow messages, like a delay rule with chance: 0.1 and amount: 50ms-150ms.
+faults:
+  - fault: crash
+    every: 1s-4s
+    restart_after: 100ms-1s
+    nodes: [n1]
 checkers:
   - acked-writes
 run:

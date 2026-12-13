@@ -1,0 +1,29 @@
+{
+  "seeds": 500,
+  "workers": 2,
+  "wall_seconds": 1.437649659,
+  "seeds_per_sec": 347.7898783405895,
+  "events_per_sec": 35500.02596635478,
+  "floret_wait_share": 0.89648742957045,
+  "seed_wall": {
+    "count": 500,
+    "mean_us": 5746.47467,
+    "p50_us": 5868.526,
+    "p95_us": 6273.712,
+    "p99_us": 6552.3,
+    "max_us": 6675.058
+  },
+  "failed_seeds": [],
+  "by_worker": {
+    "w1": {
+      "seeds": 250,
+      "busy_seconds": 1.4363959090000005,
+      "utilization": 0.9991279168800612
+    },
+    "w2": {
+      "seeds": 250,
+      "busy_seconds": 1.4368414260000004,
+      "utilization": 0.9994378094865185
+    }
+  }
+}

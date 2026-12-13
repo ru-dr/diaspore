@@ -81,16 +81,17 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 - [x] **CP16** Workload and history: seeded clients, and a record of what happened
 - [x] **CP17** Example key-value floret with a planted bug
 - [x] **CP18** Checker: acked writes are never lost
-- [ ] **CP19** `.pappus`, replay, and the first sweep
+- [x] **CP19** `.pappus`, replay, and the first sweep (ADR 0028)
 
 ### Phase 4: Finish the must-haves
 
-- [ ] **CP20** Parallel dandelion and scaling numbers
+- [x] **CP20** Parallel dandelion and scaling numbers (ADR 0029)
 - [ ] **CP21** Linearizability checker with Porcupine
 - [x] **CP22** One tiny raw floret in a second language: `examples/ring-js`, in a mixed Go and JavaScript ring in CI, and it passes check-determinism
-- [ ] **CP23** Docs and release v0.1.0
+- [ ] **CP23** Docs and release v0.1.0. README install and quickstart, GoReleaser, and the release workflow are in (ADR 0031); the tag waits for CP21
 - [ ] **CP24** Dandelion across machines: a coordinator hands out seed ranges to workers, and
-  survives a dead worker (formerly bonus B1)
+  survives a dead worker (formerly bonus B1). Built and tested (ADR 0030); still to do: the run on
+  two machines with four workers, the chart, and the bottleneck, for E3
 
 ---
 
@@ -112,8 +113,8 @@ Who owns each checkpoint and what it waits on: [`checkpoint-order.md`](checkpoin
 
 ### C: The first bug, end to end, Sunday, November 29
 
-- [ ] A sweep finds the planted bug
-- [ ] The `.pappus` file replays it with the same hash
+- [x] A sweep finds the planted bug
+- [x] The `.pappus` file replays it with the same hash
 - [ ] A short demo is recorded: sweep, failure, replay
 
 ### D: Every must-have is done, Sunday, December 6
@@ -145,6 +146,11 @@ Do these in order. They never take time from a must-have.
 - [ ] **B3** GitHub Action that attaches the `.pappus` file
 - [ ] **B4** Optional Go SDK helper
 - [ ] **B5** etcd's Raft library, wrapped as a floret
+
+### After v0.1.0
+
+- [ ] Run classmates' florets through a sweep. A planted bug proves the pipeline works; a bug no
+  one planted is the stronger result. Record any in `findings.md`.
 
 ---
 
