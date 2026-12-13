@@ -140,6 +140,12 @@ export default function Home() {
               How it works
             </a>
             <a
+              href={`${base}/architecture/`}
+              className="px-3.5 py-2.5 transition-colors hover:text-ink"
+            >
+              Architecture
+            </a>
+            <a
               href={REPO}
               aria-label="GitHub"
               className="grid size-10 place-items-center transition-colors hover:bg-ink/[0.06] hover:text-ink"
@@ -173,6 +179,9 @@ export default function Home() {
               <div className="mt-7 flex flex-wrap gap-2.5">
                 <a href={REPO} className={btnInk}>
                   <GitHubIcon /> View on GitHub
+                </a>
+                <a href={`${base}/architecture/`} className={`${btn} border border-ink text-ink hover:bg-ink/[0.05]`}>
+                  Architecture diagram
                 </a>
               </div>
             </div>
@@ -309,8 +318,14 @@ export default function Home() {
             © 2026 Diaspore · v0.1
           </p>
           <a
-            href={`${REPO}/blob/main/LICENSE`}
+            href={`${base}/architecture/`}
             className="ml-auto hidden h-12 items-center px-4 text-ink transition-colors hover:bg-ink/[0.05] sm:flex"
+          >
+            Architecture
+          </a>
+          <a
+            href={`${REPO}/blob/main/LICENSE`}
+            className="hidden h-12 items-center px-4 text-ink transition-colors hover:bg-ink/[0.05] sm:flex"
           >
             MIT license
           </a>
