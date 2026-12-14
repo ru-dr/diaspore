@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+plt.style.use(os.path.join(os.path.dirname(HERE), "diaspore.mplstyle"))  # brand colours and type
 RESULTS = os.path.join(HERE, "results", "results.csv")
 OUT = os.path.join(HERE, "results")
 
@@ -23,6 +24,7 @@ with open(RESULTS) as f:
 
 langs = sorted({lang for lang, _ in rows})
 labels = {"go": "Go floret", "node": "JavaScript floret"}
+colors = {"go": "#5A1DC7", "node": "#F26B5E"}  # one colour per language
 
 
 def series(lang, column):
@@ -59,12 +61,12 @@ fig.tight_layout()
 fig.savefig(os.path.join(OUT, "e4-throughput.png"), dpi=200)
 
 # Chart 2: message latency p50 and p99, per language.
-fig, ax = plt.subplots(figsize=(6.5, 3.6))
+fig, ax = plt.subplots(figsize=(7.2, 2.4))
 for lang in langs:
     xs, p50, err50 = series(lang, "msg_p50_us")
     _, p99, err99 = series(lang, "msg_p99_us")
-    ax.errorbar(xs, p50, yerr=err50, marker="o", capsize=3, label=f"{labels.get(lang, lang)} p50")
-    ax.errorbar(xs, p99, yerr=err99, marker="s", linestyle="--", capsize=3, label=f"{labels.get(lang, lang)} p99")
+    ax.errorbar(xs, p50, yerr=err50, marker="o", capsize=3, color=colors.get(lang), label=f"{labels.get(lang, lang)} p50")
+    ax.errorbar(xs, p99, yerr=err99, marker="s", linestyle="--", capsize=3, color=colors.get(lang), label=f"{labels.get(lang, lang)} p99")
 ax.set_xscale("log", base=2)
 ax.set_xticks(sorted({n for _, n in rows}))
 ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
@@ -73,7 +75,7 @@ ax.set_ylabel("Time to handle one message (µs)")
 ax.set_title("Per-message cost grows with ring size")
 ax.set_ylim(bottom=0)
 ax.grid(alpha=0.3)
-ax.legend(fontsize=8)
+ax.legend(fontsize=8, ncol=2)
 fig.tight_layout()
 fig.savefig(os.path.join(OUT, "e4-latency.png"), dpi=200)
 

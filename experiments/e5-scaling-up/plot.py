@@ -13,6 +13,7 @@ matplotlib.use("Agg")  # write PNG files, no window needed
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+plt.style.use(os.path.join(os.path.dirname(HERE), "diaspore.mplstyle"))  # brand colours and type
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "results")
 RESULTS = os.path.join(OUT, "results.csv")
 
@@ -39,7 +40,7 @@ def series(column):
 # Chart 1: seeds per second, measured against perfect scaling from one worker.
 rate, err = series("seeds_per_sec")
 ideal = [rate[0] * w for w in workers]
-fig, ax = plt.subplots(figsize=(6.5, 3.6))
+fig, ax = plt.subplots(figsize=(7.2, 2.4))
 ax.errorbar(workers, rate, yerr=err, marker="o", capsize=3, label="Measured (median of repeats)")
 ax.plot(workers, ideal, linestyle="--", color="gray", label="Perfect scaling from 1 worker")
 ax.set_xticks(workers)
