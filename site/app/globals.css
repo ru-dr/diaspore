@@ -26,6 +26,9 @@
   @keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
 }
 
+/* Trace a run: the strip that shrinks until the next step. */
+@keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
 /* Scroll reveal (components/Reveal.tsx): only elements the script marked "out" ever hide. */
 [data-reveal] { transition: opacity .9s var(--ease-out-expo), transform .9s var(--ease-out-expo), filter .9s var(--ease-out-expo); }
 [data-reveal="out"] { opacity: 0; transform: translateY(18px); filter: blur(6px); }
