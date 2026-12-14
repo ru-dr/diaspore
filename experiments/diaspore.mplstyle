@@ -1,0 +1,28 @@
+# Diaspore brand style for the experiment charts. Used by each experiment's plot.py.
+font.family: Geist
+text.color: 1A1A18
+axes.labelcolor: 6A675E
+axes.edgecolor: CFCBC2
+axes.linewidth: 0.8
+axes.facecolor: FFFFFF
+axes.titlesize: 10.5
+axes.titleweight: 600
+axes.titlelocation: left
+axes.titlepad: 10
+axes.spines.top: False
+axes.spines.right: False
+axes.prop_cycle: cycler('color', ['5A1DC7', 'F26B5E', '1A1A18', 'EDB52B', '5FD85A'])
+grid.color: E6E3DC
+grid.alpha: 1
+grid.linewidth: 0.8
+xtick.color: 6A675E
+ytick.color: 6A675E
+xtick.labelcolor: 1A1A18
+ytick.labelcolor: 1A1A18
+legend.frameon: False
+figure.facecolor: FFFFFF
+savefig.facecolor: FFFFFF
+lines.linewidth: 1.8
+lines.markersize: 5
+patch.edgecolor: none
+font.size: 9

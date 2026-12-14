@@ -43,6 +43,7 @@ try:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.style.use(os.path.join(os.path.dirname(HERE), "diaspore.mplstyle"))  # brand colours and type
 except ImportError:
     print("matplotlib is not installed; the table above has every number")
     raise SystemExit(0)
@@ -57,7 +58,7 @@ for r in rows:
 ranges = sorted(by_range)
 # Readable names for the setups we ran; any other label is shown as is.
 NAMES = {"1m-4w": "laptop, 4 workers", "ec2-1m-2w": "t3.large, 2 workers"}
-fig, ax = plt.subplots(figsize=(6.5, 3.6))
+fig, ax = plt.subplots(figsize=(7.2, 2.4))
 width = 0.8 / max(1, len(ranges))
 for i, size in enumerate(ranges):
     xs = [j + i * width for j in range(len(labels))]

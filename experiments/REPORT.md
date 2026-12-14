@@ -25,7 +25,7 @@ The experiments ran on four different machines, named in each setup, so absolute
 
 **Setup.** `examples/kv` as shipped: 3 nodes, 3 clients, 200 operations, 1-20 ms network delay, both checkers. Three versions: `flush` (the primary acknowledges a write before saving it), `stale-reads` (followers answer reads from their own copy), and `none`, the correct control. Six fault mixes, added on top of the base delay: none (*base*); *slow* (10% of messages delayed 50-150 ms); slow + 5% *drop*; slow + drop + 5% *duplicate*; *crash* (n1 crashes every 1-4 s and comes back after 0.1-1 s); and *all* of them. Seeds 1-500 for each version and mix, so 9,000 runs, then `diaspore replay` in a new process on every failure. Intel i7-13650HX, 16 GB, Windows 11.
 
-**Limits of the experiment.** We planted both bugs ourselves, in a system we wrote, so this shows that the pipeline finds and replays bugs, not how well it finds unknown ones. Each fault has one hand-picked value. One machine, not isolated from other work.
+**Limits of the experiment.** We planted both bugs ourselves, in a system we wrote, so this shows that the pipeline finds and replays bugs. It does not show how well it finds unknown ones. Each fault has one hand-picked value. One machine, not isolated from other work.
 
 ### Results
 
@@ -39,15 +39,15 @@ Failing seeds out of 500 (first failing seed in brackets). No run ended in a run
 
 ![Share of seeds that fail, per bug and fault mix](e1-find-and-replay/results/e1-failure-rate.png)
 
-**Checkers.** Every one of the 2,470 failures failed `linearizability`; 448 failed it alone, and none failed `acked-writes` alone. For noise, we count `acked-writes` violations per failing run. For stale reads, the mean is 1.0 under base and crash, and 2.6 to 3.4 once messages are slowed, with up to 14 in one run. **Replay:** all 2,470 failures replayed to the same trace hash.
+**Checkers.** All 2,470 failures failed `linearizability`. 448 failed it alone, and none failed `acked-writes` alone. To measure noise, we count `acked-writes` violations per failing run. For stale reads, the mean is 1.0 under base and crash, and 2.6 to 3.4 once messages are slowed, with up to 14 in one run. **Replay:** all 2,470 failures replayed to the same trace hash.
 
 ### Analysis
 
-- **The tradeoff holds on both sides.** Adding slow, drop and duplicate to the crash rule raises `flush` failures from 12% to 29% of seeds, so one failure in every 3 seeds instead of every 8. For stale reads, the same extra faults raise the violations in one failing run from 1 to 3.4 on average. Bugs show up sooner, and each report gets longer.
-- **But the right fault matters more than the amount of faults.** `flush` loses a write only if the primary crashes before saving it. Without crashes it passed all 2,000 seeds, even with slow, dropped and duplicated messages. A sweep without the triggering fault calls a buggy system correct, however many seeds it runs.
-- **No false alarms.** The correct version passed all 3,000 runs, so a failure always meant a real bug.
-- **`linearizability` is the stronger checker.** `acked-writes` checks each read on its own, so it misses reads that only fail together. For example, two reads on different followers return the values of two overlapping writes in an order no single history allows (stale-reads, seed 5). It also misses a value that was read but never acknowledged, and then lost in a crash (flush, crash, seed 15).
-- **Conclusion.** With the right fault on, a sweep finds both bugs within the first 5 seeds, never raises a false alarm, and every failure replays exactly, which makes it debuggable.
+- **More faults find bugs sooner but make each report longer.** Adding slow, drop and duplicate to the crash rule raises `flush` failures from 12% to 29% of seeds: one failure in every 3 seeds instead of every 8. For stale reads, the same extra faults raise the violations in one failing run from 1 to 3.4 on average.
+- **The right fault matters more than the number of faults.** `flush` loses a write only if the primary crashes before saving it. Without crashes it passed all 2,000 seeds, even with slow, dropped and duplicated messages. A sweep without the triggering fault calls a buggy system correct, however many seeds it runs.
+- **The correct version never failed.** It passed all 3,000 runs, so every failure meant a real bug.
+- **`linearizability` catches bugs that `acked-writes` misses.** `acked-writes` checks each read on its own, so it misses reads that only fail together. For example, two reads on different followers return the values of two overlapping writes in an order no single history allows (stale-reads, seed 5). It also misses a value that was read but never acknowledged, and then lost in a crash (flush, crash, seed 15).
+- **Conclusion.** With the right fault on, a sweep finds both bugs within the first 5 seeds, never raises a false alarm, and replays every failure exactly, so each one can be debugged.
 
 **Limits of the analysis.** The first failing seed is one sample per cell; the failure rate is the better measure. We explained the linearizability-only failures by reading two examples by hand, not by sorting all 448.
 
@@ -57,11 +57,11 @@ Failing seeds out of 500 (first failing seed in brackets). No run ended in a run
 
 **Purpose.** Measure seeds per second as more seeds run at once on one machine, find where scaling stops, and check that no seed's result depends on the number of workers.
 
-**Tradeoff.** Parallel seeds against the cost of each one. Every floret is an OS process, and every event is a round trip to one, so parallel seeds compete for cores and for the OS scheduler.
+**Tradeoff.** Parallelism against the cost of each seed. Every floret is an OS process, and every event is a round trip to one, so parallel seeds compete for cores and for the OS scheduler.
 
 **Setup.** N goroutines take seeds from one channel and run each one through the full stack; each run stays single-threaded inside. The workload is the ring floret: 3 florets pass one message around for 200 hops, with 1-20 ms delay. Seeds 1-500 at 1, 2, 4 and 8 workers, 3 sweeps each (6,000 runs). Apple M4 Pro (8 performance and 4 efficiency cores), 24 GB.
 
-**Limits of the experiment.** One machine and session. The ring does almost no work, so overhead is close to its worst case. It uses a stand-in sweep; a rerun on the final sweep command, on another machine, is in the folder's README.
+**Limits of the experiment.** One machine and session. The ring does almost no work, so overhead is close to its worst case. It uses a stand-in sweep. The folder's README has a rerun on the final sweep command, on another machine.
 
 ### Results
 
@@ -78,11 +78,11 @@ Median of 3 sweeps. Every worker was busy 99-100% of every sweep, and about 89% 
 
 ### Analysis
 
-- **Parallel seeds pay off, but far below linear.** 8 workers give 2.9x, at 36% efficiency.
-- **Handing out work is not the limit.** Workers are never idle. Instead, each seed gets slower: its p50 grows from 10 to 28 ms.
-- **Process startup is not the limit.** Starting 3 processes is about 7 of a seed's 10 ms. A check with 10x the hops per seed (2,000), where startup is a small share, scaled worse, not better: 2.4x at 8 workers.
-- **The limit is the lockstep round trip.** Each message wakes the floret and then wakes Diaspore again. Alone, a message costs about 15 µs, the same as E4 measures. With 8 seeds at once it costs about 60 µs. Efficiency is already 62% at 4 workers, well inside the 8 performance cores, so it is not only a lack of cores.
-- **Conclusion.** Parallel sweeps are safe, since results never change, and worth about 3x on one machine. Past that, seeds compete for the scheduler, so more speed has to come from more machines (E3).
+- **Parallel seeds help, but far less than linearly.** 8 workers give 2.9x, at 36% efficiency.
+- **Handing out work is not the limit.** Workers are never idle. Each seed gets slower instead: its p50 grows from 10 to 28 ms.
+- **Process startup is not the limit.** Starting 3 processes is about 7 of a seed's 10 ms. A check with 10x the hops per seed (2,000), where startup is a small share, scaled worse: 2.4x at 8 workers.
+- **The limit is the lockstep round trip.** Each message wakes the floret and then wakes Diaspore again. With one seed, a message costs about 15 µs, the same as E4 measures. With 8 seeds at once it costs about 60 µs. Efficiency is already 62% at 4 workers, well within the 8 performance cores, so it is not only a lack of cores.
+- **Conclusion.** Parallel sweeps are safe because results never change, and give about 3x on one machine. Beyond that, seeds compete for the scheduler, so more speed has to come from more machines (E3).
 
 **Limits of the analysis.** The scheduler explanation fits the data but was not measured with OS tracing. The per-message costs are estimated from seed times. The rerun on another machine reached 4.0x at 8 workers, so the exact ceiling depends on the machine.
 
@@ -116,8 +116,8 @@ Every run had 0 reassigned ranges, 0 duplicate seeds and 0 hash mismatches. Both
 
 ### Analysis
 
-- **Lease size costs almost nothing.** Handling a lease takes 1-3 µs, and a worker waits 0.2-0.4 ms for one. A seed takes 45 ms or more, so even at range 1 a lease is about 1% of a seed's time or less. On the t3.large, ranges 1 and 10 ran at the same speed.
-- **The laptop's gap between ranges is not the lease.** Range 1 ran at 88 seeds/s and range 100 at 40, but the seeds themselves ran twice as slow in the range-100 sweep (p50 45 to 96 ms). Idle workers at the end explain about 6% at most (lowest busy share 93.6%), and leases even less. Most of the gap is slower seeds, which range size does not explain. We suspect the laptop was throttling, but did not check.
+- **Leases cost almost nothing at the range sizes we tested.** Handling a lease takes 1-3 µs, and a worker waits 0.2-0.4 ms for one. A seed takes 45 ms or more, so even at range 1 a lease is about 1% of a seed's time or less. On the t3.large, ranges 1 and 10 ran at the same speed.
+- **Most of the laptop's gap between ranges comes from slower seeds.** Range 1 ran at 88 seeds/s and range 100 at 40, but the seeds themselves ran twice as slow in the range-100 sweep (p50 45 to 96 ms). Idle workers at the end explain about 6% at most (lowest busy share 93.6%), and leases even less. Range size does not explain the slower seeds. We suspect the laptop was throttling, but did not check.
 - **A dead worker costs one lease timeout (10 s) and at most one range per dead worker thread**, and changes no result.
 - **Determinism holds across machines and OSes**, so a sweep can be split anywhere, and any failing seed can be replayed on a developer's laptop.
 - **Conclusion.** Small ranges win the tradeoff: they cost nothing measurable and lose the least when a worker dies. Seeds are independent and leases are cheap, so each added machine should add its own one-machine rate, but we did not measure this. A t3.large worker managed 7.7 seeds/s against 22 per laptop worker, so a few big machines beat many small ones.
@@ -130,7 +130,7 @@ Every run had 0 reassigned ranges, 0 duplicate seeds and 0 hash mismatches. Both
 
 **Purpose.** Measure the cost of handing each event to a floret and waiting for its reply, how it grows with the number of florets, and whether the floret's language matters.
 
-**Tradeoff.** Determinism against speed. Lockstep is what makes every run replay exactly, and it is also why every event is a round trip to another process.
+**Tradeoff.** Determinism against speed. Lockstep makes every run replay exactly, and it also makes every event a round trip to another process.
 
 **Setup.** A ring of N florets passes one message for 20,000 hops in total, through the loop, the lockstep handler, the process driver and JSON lines over pipes, but without the simulated network or trace hashing. N = 2 to 32, with a Go floret and an identical JavaScript (Node) floret, 3 repeats each. Apple M4 Pro, 24 GB, Go 1.27.1, Node 24.15.0.
 
@@ -153,8 +153,8 @@ Startup per floret is about 2.3 ms for Go and 20 ms for JavaScript. **Warmup che
 ### Analysis
 
 - **Determinism costs about 12-15 µs per event in Go.** Even at 32 florets, Go handles about 50,000 events/s, so a million-event run takes about 20 s. That is slow next to running freely, but fast enough for sweeps of thousands of seeds.
-- **The cost grows with the number of processes, even though only one runs at a time.** The Go p50 rises from 12.5 to 15.4 µs and p99 nearly doubles. Warmup barely moves it (15.4 to 14.9 µs), so it comes from the process count: each hop wakes a different process, whose data has usually left the CPU cache by its turn.
-- **For JavaScript, about half the extra cost is warmup.** Full warmup takes its p50 from 28.2 to 21.0 µs. The rest grows faster with the number of processes than Go's does, which fits a Node process holding much more memory.
+- **The cost grows with the number of processes, even though only one runs at a time.** The Go p50 rises from 12.5 to 15.4 µs, and p99 nearly doubles. Warmup barely changes this (15.4 to 14.9 µs), so the growth comes from the process count: each hop wakes a different process, whose data has usually left the CPU cache by its turn.
+- **For JavaScript, about half the extra cost is warmup.** Full warmup lowers its p50 from 28.2 to 21.0 µs. The rest grows faster with the number of processes than Go's does, which fits a Node process holding much more memory.
 - **The language mostly changes startup.** At 32 florets, JavaScript spends more time starting processes (32 × 20 ms) than handling messages.
 - **Conclusion.** The protocol behaves the same in both languages. The price of determinism is one round trip per event, and E2 shows that the same round trip limits scaling on one machine.
 
@@ -164,4 +164,4 @@ Startup per floret is about 2.3 ms for Go and 20 ms for JavaScript. **Warmup che
 
 ## Across the experiments
 
-E4 puts the price of determinism at one round trip per event, 12-15 µs. E2 shows that the same round trip stops one machine at about 3x. E3 shows how to get past that: seeds are independent and leases cost microseconds, so a sweep can be split across workers, and different machines give identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.
+E4 puts the price of determinism at one round trip per event, 12-15 µs in Go. E2 shows that the same round trip stops one machine at about 3x. E3 shows the way past that limit: seeds are independent and leases cost microseconds, so a sweep can be split across workers, and different machines give identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.

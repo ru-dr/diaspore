@@ -9,6 +9,7 @@ matplotlib.use("Agg")  # write PNG files, no window needed
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+plt.style.use(os.path.join(os.path.dirname(HERE), "diaspore.mplstyle"))  # brand colours and type
 OUT = os.path.join(HERE, "results")
 
 with open(os.path.join(OUT, "summary.csv")) as f:
@@ -20,7 +21,7 @@ labels = {"flush": "flush bug", "stale-reads": "stale-reads bug", "none": "no bu
 cell = {(r["bug"], r["mix"]): r for r in rows}
 
 # Chart 1: share of seeds that fail, per fault mix, one bar per bug.
-fig, ax = plt.subplots(figsize=(7, 3.6))
+fig, ax = plt.subplots(figsize=(7.2, 2.8))
 width = 0.27
 for i, bug in enumerate(bugs):
     xs = [m + (i - 1) * width for m in range(len(mixes))]
