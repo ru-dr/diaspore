@@ -212,7 +212,7 @@ Every floret must follow five rules:
 4. Never use unseeded randomness. Use the seed given in `init`.
 5. Keep anything that must survive a crash in `store`.
 
-A full spec, with JSON Schema files, is in [`PROTOCOL.md`](PROTOCOL.md).
+A full spec with JSON Schema files will live in `PROTOCOL.md`.
 
 ---
 
@@ -250,7 +250,7 @@ replied differently to the same event and points to those rules.
 - `dandelion` across machines: a coordinator hands out seed ranges to workers, and survives a
   dead worker
 - `.pappus` v1
-- Scaling measurements for sweeps, on one machine; across machines is a limit (E3)
+- Scaling measurements for sweeps, on one machine and across machines
 
 **Later**
 
