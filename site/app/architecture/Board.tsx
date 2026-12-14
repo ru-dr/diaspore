@@ -204,6 +204,8 @@ function BoxText({ x, y, label, sub }: { x: number; y: number; label: string; su
 }
 
 const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)); // ease-out-expo
+const STEP_MS = 6000; // trace autoplay: time on each step
+const FOCUS_W = 1300, FOCUS_H = 800; // trace: the board area kept in view around a step's box
 
 // A small block of mosaic cells: fixed pseudo-random shades from a ramp.
 function cells(seed: string, n: number) {
@@ -342,13 +344,32 @@ export function Board({ logo, logoDark }: { logo: string; logoDark: string }) {
     return () => removeEventListener("keydown", onKey);
   }, [step]);
 
-  // Autoplay: one step every 6 s, stopping at the end.
+  // Autoplay: one step every STEP_MS, stopping at the end.
   useEffect(() => {
     if (!playing || step === null) return;
     if (step >= TOUR.length - 1) { setPlaying(false); return; }
-    const t = setTimeout(() => setStep((s) => (s ?? 0) + 1), 6000);
+    const t = setTimeout(() => setStep((s) => (s ?? 0) + 1), STEP_MS);
     return () => clearTimeout(t);
   }, [playing, step]);
+
+  // Trace: glide to the step's box, close enough to read it, with its neighbours still in view.
+  useEffect(() => {
+    if (step === null) return;
+    const p = posRef.current[TOUR[step].id];
+    if (!p) return;
+    const toView = fitView({ x: p.x - FOCUS_W / 2, y: p.y - FOCUS_H / 2, w: FOCUS_W, h: FOCUS_H });
+    const fromView = viewRef.current;
+    cancelAnimationFrame(anim.current);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setView(toView); return; }
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const t = ease((now - t0) / 700);
+      setView({ k: fromView.k + (toView.k - fromView.k) * t, x: fromView.x + (toView.x - fromView.x) * t, y: fromView.y + (toView.y - fromView.y) * t });
+      if (t < 1) anim.current = requestAnimationFrame(tick);
+    };
+    anim.current = requestAnimationFrame(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   // What is lit: the trace step's box and links, or the selected box and its links.
   const seen = useMemo(() => {
@@ -537,7 +558,10 @@ function TraceCard({ step, playing, onStep, onPlay, onOpen, onClose }: {
   const t = TOUR[step];
   const n = byId[t.id];
   return (
-    <div className={`absolute inset-x-2 bottom-2 mx-auto max-w-[760px] border border-line bg-card p-4 sm:bottom-4 sm:p-5 ${shadow}`} role="region" aria-label="Trace a run" aria-live="polite">
+    <div className={`absolute inset-x-2 bottom-2 mx-auto max-w-[760px] overflow-hidden border border-line bg-card p-4 sm:bottom-4 sm:p-5 ${shadow}`} role="region" aria-label="Trace a run" aria-live="polite">
+      {playing && step < TOUR.length - 1 && (
+        <div key={step} className="absolute inset-x-0 top-0 h-[3px] origin-left bg-ink" style={{ animation: `countdown ${STEP_MS}ms linear forwards` }} aria-hidden />
+      )}
       <div className="flex items-center gap-3">
         <svg width="22" height="22" aria-hidden><Cells x={0} y={0} size={11} cols={2} rows={2} ramp={zoneRamp(n.g)} seed={n.id} /></svg>
         <p className="font-display text-[19px] font-semibold tracking-[-0.02em]">{n.label}</p>
