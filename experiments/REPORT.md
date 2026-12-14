@@ -1,5 +1,7 @@
 # Diaspore: Experiments
 
+*CS6650 Final Project, Part 3: Experiments · Rudra Patel, Aishwarya Rajmohan, Harikrishna Nagarajan*
+
 Diaspore tests distributed systems by simulation. It runs each node of the system under test, a **floret**, as its own OS process. It controls every message, timer and crash, and hands the floret one event at a time (**lockstep**). A **seed** fixes every random choice, so the same seed always gives the same run, and the run's **trace hash** proves it. A **sweep** runs many seeds and checks each run's history with two checkers: `acked-writes` (an acknowledged write is never lost) and `linearizability`. A failing seed is saved as a `.pappus` file, which `diaspore replay` reruns. Seeds can also be spread across machines: a **coordinator** **leases** ranges of seeds to **workers**.
 
 Each experiment's code and raw data are in its folder under `experiments/`, and each folder's README says how to rerun it.
@@ -110,7 +112,7 @@ Every run had 0 reassigned ranges, 0 duplicate seeds and 0 hash mismatches. Both
 
 ![Seeds per second by range size](e3-scaling-out/results/e3-seeds-per-sec.png)
 
-**A dead worker.** 3,000 seeds, two worker processes, one killed halfway. 6 ranges were reassigned, with 0 duplicate seeds and 0 mismatches. The sweep found the same 390 failing seeds as a one-machine sweep, with an identical `seed-1.pappus` file. (This run is older than the `linearizability` checker; with today's config the same seeds fail 417 times.)
+**A dead worker.** 3,000 seeds, two worker processes, one killed halfway. 6 ranges were reassigned, with 0 duplicate seeds and 0 mismatches. The sweep found the same 390 failing seeds as a one-machine sweep, with an identical `seed-1.pappus` file. (This run is older than the `linearizability` checker; with today's config 417 of the same seeds fail.)
 
 ### Analysis
 
