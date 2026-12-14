@@ -57,7 +57,7 @@ Every graded part, in this repository and in the ZIP on Canvas:
 | **Code** | This repository. The history is in the [commits](https://github.com/ru-dr/diaspore/commits/main) and [pull requests](https://github.com/ru-dr/diaspore/pulls?q=is%3Apr); every decision is in [`docs/adr`](docs/adr). The experiment code is in [`experiments/`](experiments). |
 | **Project management** | [`docs/project-management.md`](docs/project-management.md): how we broke the problem down, who worked on what, how the design changed, and the problems along the way. Tracking: [`docs/plan.md`](docs/plan.md) and [`docs/checkpoint-order.md`](docs/checkpoint-order.md). |
 | **Experiments** | [`experiments/REPORT.pdf`](experiments/REPORT.pdf) (source: [`experiments/REPORT.md`](experiments/REPORT.md)). Code and raw data for each experiment are in its folder under [`experiments/`](experiments). |
-| **Community engagement** | Posted on Piazza, in the project folder: our experiments report, and the three projects closest to ours. |
+| **Community engagement** | [Our Piazza post](https://piazza.com/class/mtjky38bxxi60o/post/1205) |
 | **Presentation slides** | [`docs/slides.pdf`](docs/slides.pdf) |
 
 ---
