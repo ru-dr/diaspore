@@ -1,5 +1,7 @@
 # Diaspore: Experiments
 
+*CS6650 Final Project, Part 3: Experiments · Rudra Patel, Aishwarya Rajmohan, Harikrishna Nagarajan*
+
 Diaspore tests distributed systems by simulation. It runs each node of the system under test, a **floret**, as its own OS process. It controls every message, timer and crash, and hands the floret one event at a time (**lockstep**). A **seed** fixes every random choice, so the same seed always gives the same run, and the run's **trace hash** proves it. A **sweep** runs many seeds and checks each run's history with two checkers: `acked-writes` (an acknowledged write is never lost) and `linearizability`. A failing seed is saved as a `.pappus` file, which `diaspore replay` reruns. Seeds can also be spread across machines: a **coordinator** **leases** ranges of seeds to **workers**.
 
 Each experiment's code and raw data are in its folder under `experiments/`, and each folder's README says how to rerun it.
@@ -11,7 +13,7 @@ Each experiment's code and raw data are in its folder under `experiments/`, and 
 | E3 | How do seeds per second grow across machines, and what does a dead worker cost? | `e3-scaling-out` |
 | E4 | What does running one event at a time cost? | `e4-lockstep` |
 
-The experiments ran on three different machines, named in each setup, so absolute speeds can't be compared between experiments.
+The experiments ran on four different machines, named in each setup, so absolute speeds can't be compared between experiments.
 
 ---
 
@@ -110,7 +112,7 @@ Every run had 0 reassigned ranges, 0 duplicate seeds and 0 hash mismatches. Both
 
 ![Seeds per second by range size](e3-scaling-out/results/e3-seeds-per-sec.png)
 
-**A dead worker.** 3,000 seeds, two worker processes, one killed halfway. 6 ranges were reassigned, with 0 duplicate seeds and 0 mismatches. The sweep found the same 390 failing seeds as a one-machine sweep, with an identical `seed-1.pappus` file. (This run is older than the `linearizability` checker; with today's config the same seeds fail 417 times.)
+**A dead worker.** 3,000 seeds, two worker processes, one killed halfway. 6 ranges were reassigned, with 0 duplicate seeds and 0 mismatches. The sweep found the same 390 failing seeds as a one-machine sweep, with an identical `seed-1.pappus` file. (This run is older than the `linearizability` checker; with today's config 417 of the same seeds fail.)
 
 ### Analysis
 
@@ -162,4 +164,4 @@ Startup per floret is about 2.3 ms for Go and 20 ms for JavaScript. **Warmup che
 
 ## Across the experiments
 
-E4 puts the price of determinism at one round trip per event, 12-15 µs. E2 shows that the same round trip stops one machine at about 3x. E3 shows how to get past that: seeds are independent and leases cost microseconds, so a sweep can be split across workers and machines with identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.
+E4 puts the price of determinism at one round trip per event, 12-15 µs. E2 shows that the same round trip stops one machine at about 3x. E3 shows how to get past that: seeds are independent and leases cost microseconds, so a sweep can be split across workers, and different machines give identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.

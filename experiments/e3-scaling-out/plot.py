@@ -1,4 +1,4 @@
-# E3: seeds per second for one machine and several, at each range size, from the coordinator's results.
+# E3: seeds per second for each setup at each range size, from the coordinator's results.
 # Run from the repo root: python3 experiments/e3-scaling-out/plot.py
 # Each folder in results/ is one sweep, named <label>-r<range>, such as 2m-8w-r10.
 import json
@@ -55,16 +55,18 @@ for r in rows:
     if r["label"] not in labels:
         labels.append(r["label"])
 ranges = sorted(by_range)
+# Readable names for the setups we ran; any other label is shown as is.
+NAMES = {"1m-4w": "laptop, 4 workers", "ec2-1m-2w": "t3.large, 2 workers"}
 fig, ax = plt.subplots(figsize=(6.5, 3.6))
 width = 0.8 / max(1, len(ranges))
 for i, size in enumerate(ranges):
     xs = [j + i * width for j in range(len(labels))]
     ax.bar(xs, [by_range[size].get(l, 0) for l in labels], width, label=f"range {size}")
 ax.set_xticks([j + width * (len(ranges) - 1) / 2 for j in range(len(labels))])
-ax.set_xticklabels(labels)
-ax.set_xlabel("Setup (machines m, workers w)")
+ax.set_xticklabels([NAMES.get(l, l) for l in labels])
+ax.set_xlabel("Setup (one machine each)")
 ax.set_ylabel("Seeds per second")
-ax.set_title("Seeds per second, one machine against several")
+ax.set_title("Seeds per second by range size")
 ax.grid(axis="y", alpha=0.3)
 ax.legend()
 fig.tight_layout()
