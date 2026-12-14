@@ -11,7 +11,7 @@ Each experiment's code and raw data are in its folder under `experiments/`, and 
 | E3 | How do seeds per second grow across machines, and what does a dead worker cost? | `e3-scaling-out` |
 | E4 | What does running one event at a time cost? | `e4-lockstep` |
 
-The experiments ran on three different machines, named in each setup, so absolute speeds can't be compared between experiments.
+The experiments ran on four different machines, named in each setup, so absolute speeds can't be compared between experiments.
 
 ---
 
@@ -162,4 +162,4 @@ Startup per floret is about 2.3 ms for Go and 20 ms for JavaScript. **Warmup che
 
 ## Across the experiments
 
-E4 puts the price of determinism at one round trip per event, 12-15 µs. E2 shows that the same round trip stops one machine at about 3x. E3 shows how to get past that: seeds are independent and leases cost microseconds, so a sweep can be split across workers and machines with identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.
+E4 puts the price of determinism at one round trip per event, 12-15 µs. E2 shows that the same round trip stops one machine at about 3x. E3 shows how to get past that: seeds are independent and leases cost microseconds, so a sweep can be split across workers, and different machines give identical results. E1 shows what the price buys: both planted bugs found within the first 5 seeds once the right fault is on, no false alarms in 3,000 runs, and all 2,470 failures replayed exactly. The open gap is the multi-machine run in E3.

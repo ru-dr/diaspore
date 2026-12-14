@@ -56,7 +56,7 @@ Every graded part, in this repository and in the ZIP on Canvas:
 |---|---|
 | **Code** | This repository. The history is in the [commits](https://github.com/ru-dr/diaspore/commits/main) and [pull requests](https://github.com/ru-dr/diaspore/pulls?q=is%3Apr); every decision is in [`docs/adr`](docs/adr). The experiment code is in [`experiments/`](experiments). |
 | **Project management** | [`docs/project-management.md`](docs/project-management.md): how we broke the problem down, who worked on what, how the design changed, and the problems along the way. Tracking: [`docs/plan.md`](docs/plan.md) and [`docs/checkpoint-order.md`](docs/checkpoint-order.md). |
-| **Experiments** | `experiments/REPORT.pdf` (source: [`experiments/REPORT.md`](experiments/REPORT.md)). Code and raw data for each experiment are in its folder under [`experiments/`](experiments). |
+| **Experiments** | [`experiments/REPORT.pdf`](experiments/REPORT.pdf) (source: [`experiments/REPORT.md`](experiments/REPORT.md)). Code and raw data for each experiment are in its folder under [`experiments/`](experiments). |
 | **Community engagement** | Posted on Piazza, in the project folder: our experiments report, and the three projects closest to ours. |
 | **Presentation slides** | [`docs/slides.pdf`](docs/slides.pdf) |
 
@@ -212,7 +212,7 @@ Every floret must follow five rules:
 4. Never use unseeded randomness. Use the seed given in `init`.
 5. Keep anything that must survive a crash in `store`.
 
-A full spec with JSON Schema files will live in `PROTOCOL.md`.
+A full spec, with JSON Schema files, is in [`PROTOCOL.md`](PROTOCOL.md).
 
 ---
 
@@ -250,7 +250,7 @@ replied differently to the same event and points to those rules.
 - `dandelion` across machines: a coordinator hands out seed ranges to workers, and survives a
   dead worker
 - `.pappus` v1
-- Scaling measurements for sweeps, on one machine and across machines
+- Scaling measurements for sweeps, on one machine; across machines is a limit (E3)
 
 **Later**
 
@@ -308,7 +308,7 @@ The full reference, including terms deliberately rejected, is in
 | [`docs/checkpoint-order.md`](docs/checkpoint-order.md) | Who owns each checkpoint and what it waits on |
 | [`docs/findings.md`](docs/findings.md) | Seeds that broke checkers, and why |
 | [`docs/adr`](docs/adr) | Architecture decision records, one decision each |
-| [`experiments/REPORT.md`](experiments/REPORT.md) | Experiment write-ups: purpose, results, and analysis for each one |
+| [`experiments/REPORT.md`](experiments/REPORT.md) | Experiment write-ups: purpose, results, and analysis for each one ([PDF](experiments/REPORT.pdf)) |
 | [`docs/build/build-guide.pdf`](docs/build/build-guide.pdf) | Every checkpoint, with its goal, tests, and done-when list |
 | [`docs/naming.md`](docs/naming.md) | Naming reference, including terms deliberately rejected |
 | [`docs/brand-guide.md`](docs/brand-guide.md) | Logo, color, gradient, and usage rules, with all brand assets |
